@@ -57,7 +57,7 @@ body {
 
 .chat-container {
     width: 100%;
-    max-width: 450px;
+    max-width: 100%;
     background: var(--bg-container);
     border-radius: 12px;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
@@ -125,8 +125,11 @@ body {
 .message {
     padding: 10px 26px 10px 14px;
     border-radius: 8px;
-    max-width: 80%;
-    word-wrap: break-word;
+    /* En pantallas grandes limita el ancho de lectura (~75 caracteres) y en
+       pantallas chicas el texto largo se parte en vez de desbordar */
+    max-width: min(80%, 75ch);
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
     position: relative;
     animation: fadeIn 0.2s ease-out;
@@ -445,7 +448,9 @@ body {
 .floating-whatsnew-btn.hidden-by-lightbox,
 .floating-whatsnew-btn.hidden-by-game,
 .floating-whatsnew-btn.hidden-by-dm,
-.floating-whatsnew-btn.hidden-by-music {
+.floating-whatsnew-btn.hidden-by-music,
+.floating-dim-controls.hidden-by-notes,
+.floating-whatsnew-btn.hidden-by-notes {
     display: none !important;
 }
 
@@ -970,6 +975,8 @@ body {
 .chat-container.locked .music-player-bar,
 .chat-container.locked .music-panel,
 .chat-container.locked .dm-panel,
+.chat-container.locked .notes-panel,
+.chat-container.locked .sec-filter-bar,
 .chat-container.locked .options-panel,
 .chat-container.locked .game-panel,
 .chat-container.locked .load-more-bar {
@@ -2654,4 +2661,449 @@ html.brightness-dimmed {
 
 .hidden-albums-body.collapsed {
     display: none;
+}
+
+/* ================================================================
+   v2.6.0 — ANCHO DEL CHAT, SEPARADORES, FILTROS Y NOTAS
+   ================================================================ */
+
+/* Ancho del chat (selector del header). En < 768px siempre 100%. */
+.chat-container {
+    max-width: var(--chat-max-width, 850px);
+}
+
+.chat-container.chat-compact { --chat-max-width: 480px; }
+.chat-container.chat-comfortable { --chat-max-width: 850px; }
+.chat-container.chat-wide { --chat-max-width: 1200px; }
+
+#chatWidthSelect {
+    background: #1a1a1a;
+    color: #fff;
+    border: 1px solid #333;
+    border-radius: 8px;
+    font-size: 0.7em;
+    padding: 2px 4px;
+    cursor: pointer;
+    outline: none;
+}
+
+@media (max-width: 767px) {
+    .chat-container,
+    .chat-container.chat-compact,
+    .chat-container.chat-comfortable,
+    .chat-container.chat-wide {
+        max-width: 100%;
+    }
+
+    #chatWidthSelect {
+        display: none;
+    }
+}
+
+/* Botón ➖ (separador) junto al cuadro de texto */
+.separator-btn,
+.dm-sep-btn {
+    font-weight: bold;
+}
+
+.separator-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Elementos ocultos por los filtros / por una sección colapsada */
+.sec-hidden {
+    display: none !important;
+}
+
+/* Separador de sección */
+.section-separator {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--accent);
+    font-weight: bold;
+    font-size: 0.85em;
+    padding: 2px 0;
+    min-width: 0;
+    animation: fadeIn 0.2s ease-out;
+}
+
+.section-separator .sep-stars {
+    flex: 1;
+    min-width: 12px;
+    overflow: hidden;
+    white-space: nowrap;
+    letter-spacing: 2px;
+    opacity: 0.7;
+    user-select: none;
+}
+
+.section-separator .sep-title {
+    flex: 0 1 auto;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.section-separator .sep-toggle,
+.section-separator .sep-mod {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    font-size: 1em;
+    padding: 0 4px;
+    flex-shrink: 0;
+}
+
+.section-separator .sep-mod {
+    color: #ff4d4d;
+}
+
+.section-separator.msg-deleted {
+    opacity: 0.55;
+}
+
+/* Barra de filtros (chat, mensajes privados y notas) */
+.sec-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: var(--bg-form);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
+}
+
+.sec-chip {
+    background: var(--bg-input);
+    color: var(--text-input);
+    border: 1px solid #333;
+    border-radius: 14px;
+    padding: 3px 10px;
+    font-size: 0.78em;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.sec-chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: bold;
+}
+
+.sec-search,
+.sec-section-select {
+    background: var(--bg-input);
+    color: var(--text-input);
+    border: 1px solid #333;
+    border-radius: 14px;
+    padding: 4px 10px;
+    font-size: 0.8em;
+    outline: none;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.sec-search {
+    flex: 1 1 110px;
+}
+
+.sec-section-select {
+    flex: 0 1 170px;
+    max-width: 100%;
+}
+
+.sec-count {
+    font-size: 0.72em;
+    opacity: 0.7;
+    color: var(--text-input);
+}
+
+/* Popover "Agregar separador" (colgado de <body>, position: fixed) */
+.separator-popover {
+    position: fixed;
+    width: 270px;
+    max-width: calc(100vw - 16px);
+    box-sizing: border-box;
+    background: var(--bg-preview, #161616);
+    border: 1px solid #333;
+    border-radius: 12px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+    padding: 12px;
+    z-index: 10003;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--text-input, #fff);
+}
+
+.separator-popover label {
+    font-size: 0.8em;
+    font-weight: bold;
+}
+
+.separator-popover input {
+    background: var(--bg-input);
+    color: var(--text-input);
+    border: 1px solid #333;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 0.9em;
+    outline: none;
+}
+
+.separator-popover-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.separator-popover-actions button {
+    border: none;
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 0.85em;
+    cursor: pointer;
+}
+
+.separator-popover .sep-pop-ok {
+    background: var(--accent);
+    color: #fff;
+    font-weight: bold;
+}
+
+.separator-popover .sep-pop-cancel {
+    background: #333;
+    color: #fff;
+}
+
+/* ── PANEL DE NOTAS (mismo esquema que el panel de mensajes privados) ── */
+.notes-panel {
+    position: absolute;
+    top: var(--panel-top, 0px);
+    left: 0;
+    width: 100%;
+    height: calc(100% - var(--panel-top, 0px));
+    background: var(--bg-container);
+    z-index: 400;
+    display: flex;
+    flex-direction: column;
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+}
+
+.notes-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 15px;
+    background: var(--bg-header);
+    color: var(--text-header);
+    border-bottom: 2px solid var(--accent);
+    flex-shrink: 0;
+}
+
+.notes-title {
+    flex: 1;
+    font-weight: bold;
+}
+
+.notes-icon-btn {
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 1.2em;
+    cursor: pointer;
+}
+
+.notes-list-view,
+.notes-editor-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    gap: 8px;
+    background: var(--bg-messages);
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+.notes-toolbar,
+.notes-action-row,
+.notes-meta-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.notes-primary-btn,
+.notes-chip-btn {
+    border: none;
+    border-radius: 16px;
+    padding: 7px 14px;
+    font-size: 0.85em;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.notes-primary-btn {
+    background: var(--accent);
+    color: #fff;
+    font-weight: bold;
+}
+
+.notes-chip-btn {
+    background: var(--bg-input);
+    color: var(--text-input);
+    border: 1px solid #333;
+}
+
+.notes-search,
+.notes-field,
+.note-textarea {
+    background: var(--bg-input);
+    color: var(--text-input);
+    border: 1px solid #333;
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 0.95em;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.notes-search {
+    flex: 1 1 140px;
+    min-width: 0;
+}
+
+.notes-field {
+    width: 100%;
+}
+
+.notes-hidden-toggle {
+    font-size: 0.82em;
+    color: var(--text-input);
+    cursor: pointer;
+    user-select: none;
+}
+
+.notes-status {
+    font-size: 0.78em;
+    opacity: 0.7;
+    color: var(--text-input);
+}
+
+.notes-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.notes-folder > summary {
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 0.9em;
+    color: var(--accent);
+    padding: 4px 2px;
+}
+
+.notes-empty {
+    text-align: center;
+    color: #888;
+    font-size: 0.85em;
+    padding: 18px 8px;
+}
+
+.note-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg-msg-received);
+    color: var(--bubble-text-received, var(--text-msg-received));
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin: 4px 0;
+}
+
+.note-card-hidden {
+    opacity: 0.55;
+}
+
+.note-card-main {
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.note-card-title {
+    font-weight: bold;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.note-card-snippet {
+    font-size: 0.8em;
+    opacity: 0.75;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.note-card-date {
+    font-size: 0.7em;
+    opacity: 0.55;
+}
+
+.note-card-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1.1em;
+    flex-shrink: 0;
+}
+
+.note-textarea {
+    flex: 1;
+    min-height: 220px;
+    resize: none;
+    line-height: 1.4;
+    font-family: inherit;
+    width: 100%;
+}
+
+.note-view {
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+}
+
+.note-block {
+    background: var(--bg-msg-received);
+    color: var(--bubble-text-received, var(--text-msg-received));
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: var(--msg-font-size, 16px);
+    max-width: 75ch;
+    overflow-wrap: break-word;
+    min-width: 0;
+}
+
+.note-block img,
+.note-block video {
+    max-width: 100%;
+    border-radius: 6px;
+    margin-top: 6px;
+    display: block;
 }

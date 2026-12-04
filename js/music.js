@@ -2051,7 +2051,7 @@ function closeMusicPanel() {
 
 function syncSidebarModeOnResize() {
     if (chatContainer && musicPanel && musicPanel.classList.contains('open')) {
-        chatContainer.classList.toggle('music-sidebar-open', window.innerWidth >= 960);
+        chatContainer.classList.toggle('music-sidebar-open', typeof canUseMusicSidebar === 'function' ? canUseMusicSidebar() : window.innerWidth >= 960);
     }
     repositionMusicPanel();
 }

@@ -135,6 +135,12 @@ const dmSendBtn = document.getElementById('dmSendBtn');
 const dmFileInput = document.getElementById('dmFileInput');
 const dmPreviewContainer = document.getElementById('dmPreviewContainer');
 
+// Referencias a los elementos del DOM (separadores de sección y notas)
+const separatorBtn = document.getElementById('separatorBtn');
+const dmSeparatorBtn = document.getElementById('dmSeparatorBtn');
+const notesToggle = document.getElementById('notesToggle');
+const notesPanel = document.getElementById('notesPanel');
+
 // Referencias a los elementos del DOM (página de Opciones)
 const optionsToggle = document.getElementById('optionsToggle');
 const optionsPanel = document.getElementById('optionsPanel');

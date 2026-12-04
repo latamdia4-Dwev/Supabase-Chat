@@ -36,6 +36,16 @@ const WHATS_NEW_SECTIONS = [
         ],
     },
     {
+        title: '🧭 Orden: notas, secciones y filtros',
+        items: [
+            'Con 📒 abres tus Notas: cada nota tiene título y carpeta, y se agrupan por carpeta. Nunca se borran: con 🙈 se ocultan y con "Mostrar notas ocultas" las ves y las restauras (♻️).',
+            'El botón ➖ agrega un separador de sección (con título opcional) en el chat, en los mensajes privados y en las notas. Todo lo que escribas después queda en esa sección hasta el siguiente separador.',
+            'Con la flecha ▼ / ▶ del separador puedes colapsar o expandir su sección.',
+            'La barra de arriba filtra por Imágenes, Videos o Enlaces, busca texto y deja ver una sola sección. Los filtros actúan sobre lo que ya está cargado en pantalla.',
+            'El selector del header (Compacto / Cómodo / Amplio) cambia el ancho del chat en computadora; en pantallas chicas siempre ocupa todo el ancho.',
+        ],
+    },
+    {
         title: '🎵 Radio y música',
         items: [
             'Radio en vivo: busca y escucha miles de estaciones de radio de internet, gratis.',
