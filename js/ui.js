@@ -294,7 +294,7 @@ document.addEventListener('keydown', (e) => {
 function isMusicSidebarLayout() {
     // Debe coincidir con el CSS: lateral desde 960px de ancho, y en ventanas
     // de 700px de alto o menos el panel pasa a fluir en la página (@media max-height).
-    return window.innerWidth >= 960 && window.innerHeight > 700;
+    return canUseMusicSidebar() && window.innerHeight > 700;
 }
 
 function closeOtherPanels(except) {
@@ -303,6 +303,8 @@ function closeOtherPanels(except) {
 
     if (except !== 'dm' && dmPanel && dmPanel.style.display !== 'none' &&
         typeof closeDmPanel === 'function') closeDmPanel();
+    if (except !== 'notes' && typeof notesPanel !== 'undefined' && notesPanel &&
+        notesPanel.style.display !== 'none' && typeof closeNotesPanel === 'function') closeNotesPanel();
     if (except !== 'game' && typeof gamePanel !== 'undefined' && gamePanel &&
         gamePanel.style.display !== 'none' && typeof closeGamePanel === 'function') closeGamePanel();
     if (except !== 'options' && typeof closeOptionsPanel === 'function') closeOptionsPanel();
@@ -331,4 +333,50 @@ if (chatContainer) {
         [chatContainer.querySelector('.chat-header'), musicPlayerBar, musicProgressBar]
             .forEach(el => { if (el) panelTopObserver.observe(el); });
     }
+}
+
+
+// ── ANCHO DEL CHAT: Compacto / Cómodo / Amplio ─────────────────────────
+// Se guarda en localStorage. En pantallas < 768px el chat usa siempre el 100%
+// (el selector se oculta por CSS y getChatWidthPx() devuelve el ancho de la ventana).
+const CHAT_WIDTH_KEY = 'chatWidthMode';
+const CHAT_WIDTH_MODES = { compact: 480, comfortable: 850, wide: 1200 };
+const chatWidthSelect = document.getElementById('chatWidthSelect');
+let chatWidthMode = 'comfortable';
+try {
+    const savedWidthMode = localStorage.getItem(CHAT_WIDTH_KEY);
+    if (CHAT_WIDTH_MODES[savedWidthMode]) chatWidthMode = savedWidthMode;
+} catch (err) { /* sin localStorage: se usa el valor por defecto */ }
+
+function getChatWidthPx() {
+    return window.innerWidth < 768 ? window.innerWidth : CHAT_WIDTH_MODES[chatWidthMode];
+}
+
+// El panel de música solo sale al costado si queda espacio libre a la derecha
+// del chat (que está centrado): 12px de separación + 420px del panel + margen.
+function canUseMusicSidebar() {
+    if (window.innerWidth < 960) return false;
+    const chatWidth = Math.min(getChatWidthPx(), window.innerWidth - 40);
+    return (window.innerWidth - chatWidth) / 2 >= 12 + 420 + 20;
+}
+
+function applyChatWidthMode(mode, persist) {
+    if (!CHAT_WIDTH_MODES[mode]) return;
+    chatWidthMode = mode;
+    if (chatContainer) {
+        Object.keys(CHAT_WIDTH_MODES).forEach(m => {
+            chatContainer.classList.toggle(m === 'compact' ? 'chat-compact' : m === 'wide' ? 'chat-wide' : 'chat-comfortable', m === mode);
+        });
+    }
+    if (chatWidthSelect) chatWidthSelect.value = mode;
+    if (persist) {
+        try { localStorage.setItem(CHAT_WIDTH_KEY, mode); } catch (err) { /* sin localStorage */ }
+        // Reubica docks, botón ℹ️ y panel lateral de música según el nuevo ancho
+        window.dispatchEvent(new Event('resize'));
+    }
+}
+
+applyChatWidthMode(chatWidthMode, false);
+if (chatWidthSelect) {
+    chatWidthSelect.addEventListener('change', () => applyChatWidthMode(chatWidthSelect.value, true));
 }

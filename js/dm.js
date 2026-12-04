@@ -13,6 +13,10 @@ let dmChannel = null;
 let adminViewingOthers = false;
 let adminViewingProfilesMap = {}; // { userId: username } de la conversación abierta como admin
 
+// Filtros y secciones de la conversación abierta (ver js/sections.js)
+const dmSections = (dmMessages && dmChatView) ? createSectionController(dmMessages) : null;
+if (dmSections) dmChatView.insertBefore(dmSections.bar, dmMessages);
+
 function showDmListView() {
     if (dmListView) dmListView.style.display = 'flex';
     if (dmChatView) dmChatView.style.display = 'none';
@@ -59,6 +63,7 @@ function openConversationView() {
         }
     }
     if (dmMessages) dmMessages.innerHTML = '';
+    if (dmSections) dmSections.reset();
     loadDmMessages();
     subscribeDmChannel();
 }
@@ -326,6 +331,21 @@ function renderDmMessage(msg) {
     // que el chat general).
     if (msg.hidden && !(isAdmin && myIsRealAdmin)) return;
 
+    if (msg.type === 'separator') {
+        const canModerate = isAdmin && myIsRealAdmin;
+        const sep = buildSeparatorElement({
+            id: msg.id,
+            title: msg.title,
+            hidden: msg.hidden,
+            onModerate: canModerate ? () => toggleHideDmMessage(msg.id, !msg.hidden) : null,
+            moderateTitle: msg.hidden ? 'Restaurar separador' : 'Ocultar separador'
+        });
+        sep.dataset.msgId = msg.id;
+        dmMessages.appendChild(sep);
+        if (dmSections) dmSections.scheduleApply();
+        return;
+    }
+
     const isMe = !adminViewingOthers && msg.sender_id === currentUserId;
     const div = document.createElement('div');
     div.className = `message ${isMe ? 'sent' : 'received'}` + (msg.hidden ? ' msg-deleted' : '');
@@ -380,7 +400,13 @@ function renderDmMessage(msg) {
         div.appendChild(delBtn);
     }
 
+    tagSectionItem(div, {
+        text: msg.text,
+        mediaUrl: msg.image_url,
+        searchExtra: adminViewingOthers ? (adminViewingProfilesMap[msg.sender_id] || '') : ''
+    });
     dmMessages.appendChild(div);
+    if (dmSections) dmSections.scheduleApply();
 }
 
 // Edita un mensaje privado, guardando el original la primera vez (solo admin real)
@@ -624,6 +650,31 @@ if (dmMsgInput) {
         dmMsgInput.style.height = 'auto';
         dmMsgInput.style.height = `${dmMsgInput.scrollHeight}px`;
     });
+}
+
+// Separador de sección en la conversación abierta (también en Notas personales)
+async function insertDmSeparator(title) {
+    if (!currentConversationId || !currentUserId) return;
+    try {
+        const { data, error } = await supabaseClient
+            .from('private_messages')
+            .insert([{ conversation_id: currentConversationId, sender_id: currentUserId, type: 'separator', title: title || null, text: '' }])
+            .select().single();
+        if (error) throw error;
+        if (!dmRenderedIds.has(data.id)) {
+            dmRenderedIds.add(data.id);
+            if (data.id > dmLastKnownId) dmLastKnownId = data.id;
+            renderDmMessage(data);
+            if (dmMessages) dmMessages.scrollTop = dmMessages.scrollHeight;
+        }
+    } catch (err) {
+        console.error('Error al insertar separador:', err);
+        alert('No se pudo insertar el separador: ' + (err && err.message ? err.message : err) + ' (¿ejecutaste sql/notes_and_sections.sql?)');
+    }
+}
+
+if (dmSeparatorBtn) {
+    dmSeparatorBtn.addEventListener('click', () => openSeparatorPrompt(dmSeparatorBtn, insertDmSeparator));
 }
 
 // Inject the 📝 shortcut button once the DM panel is in the DOM

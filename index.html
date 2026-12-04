@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Supabase Chat Pro</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="styles.css?v=20261111">
+    <link rel="stylesheet" href="styles.css?v=20261203">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 
@@ -16,8 +16,14 @@
             <button id="adminToggle">🔑</button>
             <span>Supabase Chat Pro</span>
             <div class="header-actions">
+                <select id="chatWidthSelect" title="Ancho del chat">
+                    <option value="compact">Compacto</option>
+                    <option value="comfortable">Cómodo</option>
+                    <option value="wide">Amplio</option>
+                </select>
                 <button id="adminResetPwBtn" title="Resetear contraseña de otro usuario" class="super-admin-only" style="display:none;">🔑👤</button>
                 <button id="optionsToggle" title="Opciones">⚙️</button>
+                <button id="notesToggle" title="Mis notas" style="display:none;">📒</button>
                 <button id="dmToggle" title="Mensajes privados" style="display:none;">💬</button>
                 <button id="gameToggle" title="Juegos">🎮</button>
                 <button id="musicToggle" title="Radio / Música">🎵</button>
@@ -119,6 +125,7 @@
         <form class="chat-form" id="chatForm" onsubmit="return false;">
             <label for="fileInput" class="file-label">➕</label>
             <button type="button" id="emojiToggle" class="emoji-toggle-btn" title="Emojis, stickers y GIFs">😀</button>
+            <button type="button" id="separatorBtn" class="emoji-toggle-btn separator-btn" title="Agregar separador de sección">➖</button>
             <input type="file" id="fileInput" accept="image/*,video/*" multiple style="display: none;">
             <textarea id="msgInput" placeholder="Escribe un mensaje..." rows="1"></textarea>
             <button id="guestLoginBtn" type="button" title="Inicia sesión para chatear" style="display:none;">🔓</button>
@@ -153,11 +160,15 @@
                 <form class="dm-form" id="dmForm" onsubmit="return false;">
                     <label for="dmFileInput" class="file-label" title="Adjuntar imagen o video">➕</label>
                     <input type="file" id="dmFileInput" accept="image/*,video/*" multiple style="display: none;">
+                    <button type="button" id="dmSeparatorBtn" class="dm-sep-btn" title="Agregar separador de sección">➖</button>
                     <textarea id="dmMsgInput" placeholder="Escribe un mensaje..." rows="1"></textarea>
                     <button id="dmSendBtn" type="button">Enviar</button>
                 </form>
             </div>
         </div>
+
+        <!-- PANEL DE NOTAS PERSONALES (botón 📒 del header): lo arma js/notes.js -->
+        <div class="notes-panel" id="notesPanel" style="display:none;"></div>
 
         <!-- PÁGINA DE OPCIONES (botón ⚙️ del header): volumen, colores, tamaño de
              texto, álbumes ocultos y restablecer. El contenido lo arma js/options.js -->
@@ -252,18 +263,20 @@
 
     <script src="js/passwords.js?v=20260722"></script>
     <script src="js/games.js?v=20261111"></script>
-    <script src="js/config.js?v=20261111"></script>
+    <script src="js/config.js?v=20261203"></script>
     <script src="js/media-api.js?v=20261105"></script>
     <script src="js/auth.js?v=20260722"></script>
     <script src="js/lock.js?v=20261111"></script>
-    <script src="js/ui.js?v=20261111"></script>
-    <script src="js/options.js?v=20261111"></script>
-    <script src="js/music.js?v=20261111"></script>
+    <script src="js/ui.js?v=20261203"></script>
+    <script src="js/options.js?v=20261203"></script>
+    <script src="js/music.js?v=20261203"></script>
     <script src="js/msg-utils.js?v=20261111"></script>
-    <script src="js/chat.js?v=20261111"></script>
-    <script src="js/dm.js?v=20261111"></script>
+    <script src="js/sections.js?v=20261203"></script>
+    <script src="js/chat.js?v=20261203"></script>
+    <script src="js/dm.js?v=20261203"></script>
+    <script src="js/notes.js?v=20261203"></script>
     <script src="js/media-picker.js?v=20260722"></script>
-    <script src="js/whatsnew.js?v=20261111"></script>
+    <script src="js/whatsnew.js?v=20261203"></script>
 </body>
 
 </html>
