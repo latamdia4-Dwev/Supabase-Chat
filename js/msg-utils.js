@@ -85,6 +85,65 @@ function appendMessageText(container, text, isHidden) {
     return el;
 }
 
+function isMediaFile(file) {
+    return !!file.type && (file.type.startsWith('image/') || file.type.startsWith('video/'));
+}
+
+// Adjuntos que no son imagen/video: nombre y tamaño van en el fragmento de la URL.
+function buildFileAttachmentUrl(url, file) {
+    return `${url}#file=${encodeURIComponent(file.name || 'archivo')}&size=${file.size || 0}`;
+}
+
+function parseFileAttachment(url) {
+    const hashIndex = url ? url.indexOf('#file=') : -1;
+    if (hashIndex === -1) return null;
+    const params = new URLSearchParams(url.slice(hashIndex + 1));
+    return {
+        url: url.slice(0, hashIndex),
+        name: params.get('file') || 'archivo',
+        size: parseInt(params.get('size') || '0', 10)
+    };
+}
+
+function formatFileSize(bytes) {
+    if (!bytes || bytes < 0) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// Tarjeta descargable para archivos que no son imagen ni video
+function appendFileCard(container, attachment) {
+    const a = document.createElement('a');
+    a.className = 'msg-file';
+    a.href = attachment.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.download = attachment.name;
+    a.title = 'Abrir o descargar';
+    a.addEventListener('click', (e) => e.stopPropagation());
+
+    const icon = document.createElement('span');
+    icon.className = 'msg-file-icon';
+    icon.textContent = '📎';
+    const info = document.createElement('span');
+    info.className = 'msg-file-info';
+    const name = document.createElement('span');
+    name.className = 'msg-file-name';
+    name.textContent = attachment.name;
+    info.appendChild(name);
+    const sizeText = formatFileSize(attachment.size);
+    if (sizeText) {
+        const size = document.createElement('span');
+        size.className = 'msg-file-size';
+        size.textContent = sizeText;
+        info.appendChild(size);
+    }
+    a.appendChild(icon);
+    a.appendChild(info);
+    container.appendChild(a);
+}
+
 function isVideoUrl(url) {
     return !!url && (/\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url) || url.includes('video_'));
 }
@@ -92,6 +151,8 @@ function isVideoUrl(url) {
 // Videos con reproductor; imágenes que se abren con el zoom (lightbox).
 function appendMessageMedia(container, url) {
     if (!url) return;
+    const attachment = parseFileAttachment(url);
+    if (attachment) { appendFileCard(container, attachment); return; }
     if (isVideoUrl(url)) {
         const video = document.createElement('video');
         video.src = url;
@@ -144,7 +205,12 @@ function renderFileQueuePreview(container, queue, onChange) {
             const icon = document.createElement('div');
             icon.className = 'file-icon';
             icon.textContent = '📁';
+            icon.title = file.name;
             itemDiv.appendChild(icon);
+            const caption = document.createElement('div');
+            caption.className = 'file-caption';
+            caption.textContent = file.name;
+            itemDiv.appendChild(caption);
         }
         container.appendChild(itemDiv);
     });

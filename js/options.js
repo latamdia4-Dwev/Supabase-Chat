@@ -25,7 +25,6 @@ const COLOR_OPTIONS = [
 // placement: 'header' | 'left' | 'right'.
 const MENU_BUTTONS = [
     { key: 'options', id: 'optionsToggle', label: '⚙️ Opciones' },
-    { key: 'notes',   id: 'notesToggle',   label: '📒 Notas' },
     { key: 'dm',      id: 'dmToggle',      label: '💬 Mensajes privados' },
     { key: 'game',    id: 'gameToggle',    label: '🎮 Juegos' },
     { key: 'music',   id: 'musicToggle',   label: '🎵 Radio / Música' },
