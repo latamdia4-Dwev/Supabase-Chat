@@ -235,6 +235,27 @@ function createSectionController(container) {
     select.addEventListener('change', () => { state.section = select.value; apply(); });
     bar.appendChild(select);
 
+    // Contraer / desplegar todas las secciones de una vez
+    const foldWrap = document.createElement('span');
+    foldWrap.className = 'sec-fold-wrap';
+    const collapseAllBtn = document.createElement('button');
+    collapseAllBtn.type = 'button';
+    collapseAllBtn.className = 'sec-chip';
+    collapseAllBtn.textContent = '▶ Contraer todo';
+    collapseAllBtn.title = 'Contraer todas las secciones';
+    const expandAllBtn = document.createElement('button');
+    expandAllBtn.type = 'button';
+    expandAllBtn.className = 'sec-chip';
+    expandAllBtn.textContent = '▼ Desplegar todo';
+    expandAllBtn.title = 'Desplegar todas las secciones';
+    foldWrap.append(collapseAllBtn, expandAllBtn);
+    bar.appendChild(foldWrap);
+    collapseAllBtn.addEventListener('click', () => {
+        container.querySelectorAll('.section-separator').forEach(s => state.collapsed.add(s.dataset.secId));
+        apply();
+    });
+    expandAllBtn.addEventListener('click', () => { state.collapsed.clear(); apply(); });
+
     const countEl = document.createElement('span');
     countEl.className = 'sec-count';
     bar.appendChild(countEl);
@@ -319,6 +340,7 @@ function createSectionController(container) {
         });
 
         countEl.textContent = filtering ? `${shown} de ${total}` : '';
+        foldWrap.style.display = sections.length ? '' : 'none';
     }
 
     let applyTimer = null;

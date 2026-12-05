@@ -3107,3 +3107,31 @@ html.brightness-dimmed {
     margin-top: 6px;
     display: block;
 }
+
+/* Notas: sin barra horizontal (el texto estructurado se parte en vez de desplazarse) */
+.note-block .msg-pre {
+    white-space: pre-wrap;
+    overflow-x: visible;
+    overflow-wrap: anywhere;
+}
+
+.note-seg {
+    min-width: 0;
+}
+
+.note-seg .note-textarea {
+    flex: none;
+    min-height: 60px;
+    overflow: hidden;
+    field-sizing: content;
+}
+
+.sec-fold-wrap {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.section-separator .sep-rename {
+    color: inherit;
+}

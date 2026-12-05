@@ -15,7 +15,10 @@ if (chatSections && messagesContainer.parentNode) {
 // Los archivos pegados van a la cola de los mensajes privados si hay una
 // conversación abierta; si no, a la cola del chat general.
 function queueFileForActiveTarget(file) {
-    if (typeof isDmConversationOpen === 'function' && isDmConversationOpen()) {
+    // Con una nota abierta, lo pegado se adjunta a la nota
+    if (typeof isNotesEditorOpen === 'function' && isNotesEditorOpen()) {
+        attachFilesToNote([file]);
+    } else if (typeof isDmConversationOpen === 'function' && isDmConversationOpen()) {
         dmQueueFiles.push(file);
         updateDmFilePreview();
     } else {

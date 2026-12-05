@@ -1,0 +1,7 @@
+# Entregas empaquetadas
+*.zip
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/

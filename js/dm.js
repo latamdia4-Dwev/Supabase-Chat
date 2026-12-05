@@ -13,10 +13,6 @@ let dmChannel = null;
 let adminViewingOthers = false;
 let adminViewingProfilesMap = {}; // { userId: username } de la conversación abierta como admin
 
-// Filtros y secciones de la conversación abierta (ver js/sections.js)
-const dmSections = (dmMessages && dmChatView) ? createSectionController(dmMessages) : null;
-if (dmSections) dmChatView.insertBefore(dmSections.bar, dmMessages);
-
 function showDmListView() {
     if (dmListView) dmListView.style.display = 'flex';
     if (dmChatView) dmChatView.style.display = 'none';
@@ -63,9 +59,45 @@ function openConversationView() {
         }
     }
     if (dmMessages) dmMessages.innerHTML = '';
-    if (dmSections) dmSections.reset();
+    dmQueueFiles = [];
+    updateDmFilePreview();
+    updateDmFileInputAccept();
     loadDmMessages();
     subscribeDmChannel();
+}
+
+// Notas personales = conversación contigo mismo. Ahí se aceptan archivos de cualquier tipo
+// (PDF, documentos, comprimidos, audio, etc.); en DMs con otras personas solo imagen y video.
+function isNotesConversation() {
+    return !adminViewingOthers && !!currentOtherUser && currentOtherUser.id === currentUserId;
+}
+
+function dmAcceptsFile(file) {
+    if (isNotesConversation()) return true;
+    return !!file.type && (file.type.startsWith('image/') || file.type.startsWith('video/'));
+}
+
+function updateDmFileInputAccept() {
+    if (!dmFileInput) return;
+    if (isNotesConversation()) dmFileInput.removeAttribute('accept');
+    else dmFileInput.setAttribute('accept', 'image/*,video/*');
+    const label = document.querySelector('label[for="dmFileInput"]');
+    if (label) label.title = isNotesConversation() ? 'Adjuntar archivo' : 'Adjuntar imagen o video';
+}
+
+// Agrega archivos a la cola (seleccionados o pegados), descartando los no permitidos aquí.
+function dmAddFiles(files) {
+    const accepted = [];
+    let rejected = 0;
+    Array.from(files).forEach(f => { if (dmAcceptsFile(f)) accepted.push(f); else rejected++; });
+    if (rejected > 0) {
+        alert('En mensajes privados con otras personas solo se pueden enviar imágenes y videos. ' +
+            'Para otros tipos de archivo usa tus 📝 Notas personales.');
+    }
+    if (accepted.length > 0) {
+        dmQueueFiles = dmQueueFiles.concat(accepted);
+        updateDmFilePreview();
+    }
 }
 
 // true si el panel de mensajes privados está abierto mostrando una conversación
@@ -331,21 +363,6 @@ function renderDmMessage(msg) {
     // que el chat general).
     if (msg.hidden && !(isAdmin && myIsRealAdmin)) return;
 
-    if (msg.type === 'separator') {
-        const canModerate = isAdmin && myIsRealAdmin;
-        const sep = buildSeparatorElement({
-            id: msg.id,
-            title: msg.title,
-            hidden: msg.hidden,
-            onModerate: canModerate ? () => toggleHideDmMessage(msg.id, !msg.hidden) : null,
-            moderateTitle: msg.hidden ? 'Restaurar separador' : 'Ocultar separador'
-        });
-        sep.dataset.msgId = msg.id;
-        dmMessages.appendChild(sep);
-        if (dmSections) dmSections.scheduleApply();
-        return;
-    }
-
     const isMe = !adminViewingOthers && msg.sender_id === currentUserId;
     const div = document.createElement('div');
     div.className = `message ${isMe ? 'sent' : 'received'}` + (msg.hidden ? ' msg-deleted' : '');
@@ -400,13 +417,7 @@ function renderDmMessage(msg) {
         div.appendChild(delBtn);
     }
 
-    tagSectionItem(div, {
-        text: msg.text,
-        mediaUrl: msg.image_url,
-        searchExtra: adminViewingOthers ? (adminViewingProfilesMap[msg.sender_id] || '') : ''
-    });
     dmMessages.appendChild(div);
-    if (dmSections) dmSections.scheduleApply();
 }
 
 // Edita un mensaje privado, guardando el original la primera vez (solo admin real)
@@ -588,9 +599,8 @@ function updateDmFilePreview() {
 
 if (dmFileInput) {
     dmFileInput.addEventListener('change', () => {
-        dmQueueFiles = dmQueueFiles.concat(Array.from(dmFileInput.files));
+        dmAddFiles(dmFileInput.files);
         dmFileInput.value = ''; // permite volver a elegir el mismo archivo
-        updateDmFilePreview();
     });
 }
 
@@ -613,14 +623,18 @@ async function sendDmMessage() {
             // reintento tras un fallo no duplique mensajes.
             let pendingText = text;
             while (dmQueueFiles.length > 0) {
-                const uploaded = await uploadToR2('chat', dmQueueFiles[0]);
+                const queuedFile = dmQueueFiles[0];
+                const uploaded = await uploadToR2('chat', queuedFile);
+                // Archivos que no son imagen/video: se guarda el nombre y tamaño en el fragmento de
+                // la URL (#file=...&size=...), que no viaja al servidor, para mostrar una tarjeta.
+                const attachmentUrl = isMediaFile(queuedFile) ? uploaded.url : buildFileAttachmentUrl(uploaded.url, queuedFile);
                 const { error } = await supabaseClient
                     .from('private_messages')
                     .insert([{
                         conversation_id: currentConversationId,
                         sender_id: currentUserId,
                         text: pendingText,
-                        image_url: uploaded.url
+                        image_url: attachmentUrl
                     }]);
                 if (error) throw error;
                 pendingText = '';
@@ -650,31 +664,6 @@ if (dmMsgInput) {
         dmMsgInput.style.height = 'auto';
         dmMsgInput.style.height = `${dmMsgInput.scrollHeight}px`;
     });
-}
-
-// Separador de sección en la conversación abierta (también en Notas personales)
-async function insertDmSeparator(title) {
-    if (!currentConversationId || !currentUserId) return;
-    try {
-        const { data, error } = await supabaseClient
-            .from('private_messages')
-            .insert([{ conversation_id: currentConversationId, sender_id: currentUserId, type: 'separator', title: title || null, text: '' }])
-            .select().single();
-        if (error) throw error;
-        if (!dmRenderedIds.has(data.id)) {
-            dmRenderedIds.add(data.id);
-            if (data.id > dmLastKnownId) dmLastKnownId = data.id;
-            renderDmMessage(data);
-            if (dmMessages) dmMessages.scrollTop = dmMessages.scrollHeight;
-        }
-    } catch (err) {
-        console.error('Error al insertar separador:', err);
-        alert('No se pudo insertar el separador: ' + (err && err.message ? err.message : err) + ' (¿ejecutaste sql/notes_and_sections.sql?)');
-    }
-}
-
-if (dmSeparatorBtn) {
-    dmSeparatorBtn.addEventListener('click', () => openSeparatorPrompt(dmSeparatorBtn, insertDmSeparator));
 }
 
 // Inject the 📝 shortcut button once the DM panel is in the DOM

@@ -16,7 +16,12 @@ let noteDirty = false;
 let noteSaving = false;
 let noteAutosaveTimer = null;
 let noteSections = null;
+let noteSegments = [];   // [{type:'text',text} | {type:'separator',title}] alternados
+let noteCursor = null;   // { idx, pos } último cursor en un bloque de texto
 const notesUi = {};
+
+// Imágenes/videos subidos a la nota se guardan como una línea: [[imagen:URL]] / [[video:URL]]
+const NOTE_MEDIA_TOKEN_RE = /^\[\[(imagen|video):(\S+)\]\]$/;
 
 function noteToast(msg, type) {
     if (typeof showToast === 'function') showToast(msg, type);
@@ -34,24 +39,24 @@ function formatNoteDate(iso) {
         String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 
-// Cuerpo de texto → bloques [{type:'separator',title} | {type:'text',text}].
-// Un bloque de texto es un párrafo (se separan por línea en blanco).
-function parseNoteBlocks(body) {
-    const blocks = [];
-    let buffer = [];
-    const flush = () => {
-        const text = buffer.join('\n').replace(/\s+$/, '');
-        if (text.trim()) blocks.push({ type: 'text', text });
-        buffer = [];
-    };
+// Cuerpo de texto ⇄ segmentos. Siempre alternan texto / separador / texto…
+function parseNoteSegments(body) {
+    const segs = [];
+    let buf = [];
     (body || '').replace(/\r\n?/g, '\n').split('\n').forEach(line => {
         const sep = parseSeparatorLine(line);
-        if (sep) { flush(); blocks.push({ type: 'separator', title: sep.title }); }
-        else if (!line.trim()) flush();
-        else buffer.push(line);
+        if (sep) {
+            segs.push({ type: 'text', text: buf.join('\n') });
+            segs.push({ type: 'separator', title: sep.title });
+            buf = [];
+        } else buf.push(line);
     });
-    flush();
-    return blocks;
+    segs.push({ type: 'text', text: buf.join('\n') });
+    return segs;
+}
+
+function serializeNoteSegments(segs) {
+    return segs.map(s => (s.type === 'separator' ? buildSeparatorLine(s.title) : s.text)).join('\n');
 }
 
 // ── CONSTRUCCIÓN DEL PANEL ──────────────────────────────────────────────
@@ -120,20 +125,22 @@ function buildNotesPanel() {
     notesUi.modeBtn.type = 'button';
     notesUi.sepBtn = makeNotesEl('button', 'notes-chip-btn', '➖ Agregar separador');
     notesUi.sepBtn.type = 'button';
+    notesUi.attachBtn = makeNotesEl('button', 'notes-chip-btn', '➕ Adjuntar');
+    notesUi.attachBtn.type = 'button';
+    notesUi.attachBtn.title = 'Adjuntar imagen o video a la nota';
+    notesUi.fileInput = document.createElement('input');
+    notesUi.fileInput.type = 'file';
+    notesUi.fileInput.accept = 'image/*,video/*';
+    notesUi.fileInput.multiple = true;
+    notesUi.fileInput.style.display = 'none';
     notesUi.saveBtn = makeNotesEl('button', 'notes-primary-btn', '💾 Guardar');
     notesUi.saveBtn.type = 'button';
     notesUi.status = makeNotesEl('span', 'notes-status', '');
-    actionRow.append(notesUi.modeBtn, notesUi.sepBtn, notesUi.saveBtn, notesUi.status);
+    actionRow.append(notesUi.modeBtn, notesUi.sepBtn, notesUi.attachBtn, notesUi.fileInput, notesUi.saveBtn, notesUi.status);
 
     notesUi.view = makeNotesEl('div', 'note-view');
     noteSections = createSectionController(notesUi.view);
-    noteSections.bar.style.display = 'none';
-
-    notesUi.textarea = makeNotesEl('textarea', 'note-textarea');
-    notesUi.textarea.placeholder = 'Escribe tu nota aquí…';
-    notesUi.textarea.style.display = 'none';
-
-    editorView.append(notesUi.titleInput, metaRow, actionRow, noteSections.bar, notesUi.view, notesUi.textarea);
+    editorView.append(notesUi.titleInput, metaRow, actionRow, noteSections.bar, notesUi.view);
     notesUi.editorView = editorView;
 
     notesPanel.append(header, listView, editorView);
@@ -155,8 +162,15 @@ function buildNotesPanel() {
         openSeparatorPrompt(notesUi.sepBtn, insertSeparatorInNote);
     });
     notesUi.saveBtn.addEventListener('click', () => saveCurrentNote(true));
-    [notesUi.titleInput, notesUi.folderInput, notesUi.textarea].forEach(el =>
-        el.addEventListener('input', markNoteDirty));
+    notesUi.attachBtn.addEventListener('click', () => notesUi.fileInput.click());
+    notesUi.fileInput.addEventListener('change', () => {
+        const files = Array.from(notesUi.fileInput.files);
+        notesUi.fileInput.value = '';
+        attachFilesToNote(files);
+    });
+    // Tras colapsar/expandir, recalcula la altura de los cuadros de texto que estaban ocultos
+    notesUi.view.addEventListener('click', () => setTimeout(autosizeNoteTextareas, 0));
+    [notesUi.titleInput, notesUi.folderInput].forEach(el => el.addEventListener('input', markNoteDirty));
 }
 
 // ── ABRIR / CERRAR ──────────────────────────────────────────────────────
@@ -322,17 +336,23 @@ function buildNoteCard(note) {
 }
 
 // ── EDITOR ──────────────────────────────────────────────────────────────
+// Un solo contenedor (notesUi.view) para los dos modos:
+//  - Editar: cada tramo de texto es un cuadro editable y los separadores se
+//    ven como barras (se pueden renombrar o quitar), nunca como asteriscos sueltos.
+//  - Ver: tramos de texto ya renderizados (enlaces, imágenes, videos).
+// Los filtros y "Contraer/Desplegar todo" funcionan en ambos modos.
 function openNote(note) {
     currentNote = note;
     noteDirty = false;
+    noteCursor = null;
     notesUi.listView.style.display = 'none';
     notesUi.editorView.style.display = 'flex';
     notesUi.backBtn.style.display = 'inline-block';
     notesUi.title.textContent = '📒 Nota';
     notesUi.titleInput.value = note.title || '';
     notesUi.folderInput.value = note.folder || '';
-    notesUi.textarea.value = note.body || '';
     notesUi.status.textContent = '';
+    noteSegments = parseNoteSegments(note.body || '');
     noteSections.reset();
     setNoteMode((note.body || '').trim() ? 'view' : 'edit');
 }
@@ -340,59 +360,204 @@ function openNote(note) {
 function setNoteMode(mode) {
     if (!currentNote) return;
     noteEditMode = mode === 'edit';
-    if (!noteEditMode) renderNoteView();
-    notesUi.textarea.style.display = noteEditMode ? 'block' : 'none';
-    notesUi.view.style.display = noteEditMode ? 'none' : 'flex';
-    noteSections.bar.style.display = noteEditMode ? 'none' : 'flex';
     notesUi.modeBtn.textContent = noteEditMode ? '👁️ Ver' : '✏️ Editar';
-    if (noteEditMode) notesUi.textarea.focus();
+    renderNoteBody();
 }
 
-function renderNoteView() {
-    const body = notesUi.textarea.value;
-    notesUi.view.replaceChildren();
-    const blocks = parseNoteBlocks(body);
-    if (blocks.length === 0) {
-        notesUi.view.appendChild(makeNotesEl('div', 'notes-empty', 'Nota vacía. Pulsa ✏️ Editar para escribir.'));
-        noteSections.apply();
-        return;
-    }
-    blocks.forEach((block, i) => {
-        if (block.type === 'separator') {
-            notesUi.view.appendChild(buildSeparatorElement({ id: `n${i}`, title: block.title }));
-            return;
-        }
-        const div = makeNotesEl('div', 'note-block');
-        appendMessageText(div, block.text, false);
-        extractMessageUrls(block.text).forEach(url => {
-            const kind = classifyUrl(url);
-            if (kind === 'image' || kind === 'video') appendMessageMedia(div, normalizeUrl(url));
-        });
-        tagSectionItem(div, { text: block.text });
-        notesUi.view.appendChild(div);
+function autosizeNoteTextareas() {
+    notesUi.view.querySelectorAll('textarea').forEach(ta => {
+        if (!ta.offsetParent) return; // oculto (sección contraída): sin medida válida
+        ta.style.height = 'auto';
+        ta.style.height = ta.scrollHeight + 'px';
     });
+}
+
+function buildNoteSegmentEditor(seg, i) {
+    const wrap = makeNotesEl('div', 'note-seg');
+    const ta = makeNotesEl('textarea', 'note-textarea');
+    ta.value = seg.text;
+    ta.rows = 2;
+    ta.placeholder = 'Escribe aquí…';
+    const remember = () => { noteCursor = { idx: i, pos: ta.selectionStart }; };
+    ['focus', 'blur', 'keyup', 'click', 'select'].forEach(ev => ta.addEventListener(ev, remember));
+    ta.addEventListener('input', () => {
+        seg.text = ta.value;
+        remember();
+        tagSectionItem(wrap, { text: seg.text });
+        ta.style.height = 'auto';
+        ta.style.height = ta.scrollHeight + 'px';
+        markNoteDirty();
+        noteSections.scheduleApply();
+    });
+    tagSectionItem(wrap, { text: seg.text });
+    wrap.appendChild(ta);
+    return wrap;
+}
+
+function appendNoteMedia(container, kind, url) {
+    if (kind === 'video') {
+        const v = document.createElement('video');
+        v.src = url; v.controls = true; v.preload = 'metadata';
+        container.appendChild(v);
+    } else {
+        const img = document.createElement('img');
+        img.src = url;
+        img.onclick = () => openLightbox(url);
+        container.appendChild(img);
+    }
+}
+
+// Un tramo de texto → uno o más bloques de lectura (un bloque por párrafo)
+function buildNoteViewBlocks(text) {
+    const blocks = [];
+    (text || '').split(/\n\s*\n/).forEach(par => {
+        const textLines = [];
+        const media = [];
+        par.split('\n').forEach(line => {
+            const m = NOTE_MEDIA_TOKEN_RE.exec(line.trim());
+            if (m) media.push({ kind: m[1] === 'video' ? 'video' : 'image', url: m[2] });
+            else textLines.push(line);
+        });
+        const clean = textLines.join('\n').replace(/^\n+|\s+$/g, '');
+        if (!clean.trim() && media.length === 0) return;
+
+        const div = makeNotesEl('div', 'note-block');
+        if (clean.trim()) appendMessageText(div, clean, false);
+        extractMessageUrls(clean).forEach(url => {
+            const kind = classifyUrl(url);
+            if (kind === 'image' || kind === 'video') appendNoteMedia(div, kind, normalizeUrl(url));
+        });
+        media.forEach(m => appendNoteMedia(div, m.kind, m.url));
+        tagSectionItem(div, { text: clean });
+        if (media.some(m => m.kind === 'image')) div.dataset.hasImage = '1';
+        if (media.some(m => m.kind === 'video')) div.dataset.hasVideo = '1';
+        blocks.push(div);
+    });
+    return blocks;
+}
+
+function renderNoteBody() {
+    const view = notesUi.view;
+    view.replaceChildren();
+    noteSegments.forEach((seg, i) => {
+        if (seg.type === 'separator') {
+            const el = buildSeparatorElement({
+                id: `n${i}`,
+                title: seg.title,
+                onModerate: noteEditMode ? () => removeNoteSeparator(i) : null,
+                moderateTitle: 'Quitar separador (el texto se conserva)'
+            });
+            if (noteEditMode) {
+                const ren = makeNotesEl('button', 'sep-mod sep-rename', '✏️');
+                ren.type = 'button';
+                ren.title = 'Cambiar el título del separador';
+                ren.addEventListener('click', () => renameNoteSeparator(i));
+                el.insertBefore(ren, el.querySelector('.sep-mod'));
+            }
+            view.appendChild(el);
+        } else if (noteEditMode) {
+            view.appendChild(buildNoteSegmentEditor(seg, i));
+        } else {
+            buildNoteViewBlocks(seg.text).forEach(b => view.appendChild(b));
+        }
+    });
+    if (!view.querySelector('[data-sec-kind]')) {
+        view.appendChild(makeNotesEl('div', 'notes-empty', 'Nota vacía. Pulsa ✏️ Editar para escribir.'));
+    }
     noteSections.apply();
+    autosizeNoteTextareas();
+}
+
+function removeNoteSeparator(i) {
+    const prev = noteSegments[i - 1], next = noteSegments[i + 1];
+    if (!prev || !next) return;
+    prev.text = prev.text + (prev.text && next.text ? '\n' : '') + next.text;
+    noteSegments.splice(i, 2);
+    noteCursor = null;
+    renderNoteBody();
+    markNoteDirty();
+}
+
+function renameNoteSeparator(i) {
+    const seg = noteSegments[i];
+    const title = prompt('Título de la sección (vacío = sin título):', seg.title || '');
+    if (title === null) return;
+    seg.title = title.trim().slice(0, 60);
+    renderNoteBody();
+    markNoteDirty();
+}
+
+// Dónde insertar: el cursor del último cuadro de texto usado; si no hay, al final de la nota.
+function getNoteInsertTarget() {
+    if (noteEditMode && noteCursor && noteSegments[noteCursor.idx] && noteSegments[noteCursor.idx].type === 'text') {
+        return { idx: noteCursor.idx, pos: Math.min(noteCursor.pos, noteSegments[noteCursor.idx].text.length) };
+    }
+    const idx = noteSegments.length - 1; // el último siempre es de texto
+    return { idx, pos: noteSegments[idx].text.length };
+}
+
+function focusNoteSegment(idx, pos) {
+    if (!noteEditMode) return;
+    const wraps = Array.from(notesUi.view.querySelectorAll('.note-seg textarea'));
+    // el idx de segmento no es el idx del cuadro: buscar por orden de segmentos de texto
+    const textIdxs = noteSegments.map((s, k) => (s.type === 'text' ? k : -1)).filter(k => k >= 0);
+    const ta = wraps[textIdxs.indexOf(idx)];
+    if (ta) { ta.focus(); ta.setSelectionRange(pos, pos); noteCursor = { idx, pos }; }
 }
 
 function insertSeparatorInNote(title) {
     if (!currentNote) return;
-    if (!noteEditMode) {
-        setNoteMode('edit');
-        const end = notesUi.textarea.value.length;
-        notesUi.textarea.setSelectionRange(end, end);
-    }
-    const ta = notesUi.textarea;
-    const start = ta.selectionStart ?? ta.value.length;
-    const endSel = ta.selectionEnd ?? start;
-    const before = ta.value.slice(0, start);
-    const after = ta.value.slice(endSel);
-    const prefix = before && !before.endsWith('\n') ? '\n' : '';
-    const inserted = prefix + buildSeparatorLine(title) + '\n';
-    ta.value = before + inserted + after;
-    const caret = before.length + inserted.length;
-    ta.setSelectionRange(caret, caret);
-    ta.focus();
+    const { idx, pos } = getNoteInsertTarget();
+    const seg = noteSegments[idx];
+    const before = seg.text.slice(0, pos).replace(/\n$/, '');
+    const after = seg.text.slice(pos).replace(/^\n/, '');
+    noteSegments.splice(idx, 1,
+        { type: 'text', text: before },
+        { type: 'separator', title: (title || '').trim() },
+        { type: 'text', text: after });
+    renderNoteBody();
+    focusNoteSegment(idx + 2, 0);
     markNoteDirty();
+}
+
+function insertMediaTokensInNote(tokens) {
+    if (!tokens.length) return;
+    const { idx, pos } = getNoteInsertTarget();
+    const seg = noteSegments[idx];
+    const before = seg.text.slice(0, pos);
+    const after = seg.text.slice(pos);
+    const inserted = (before && !before.endsWith('\n') ? '\n' : '') + tokens.join('\n') + '\n';
+    seg.text = before + inserted + after;
+    renderNoteBody();
+    focusNoteSegment(idx, before.length + inserted.length);
+    markNoteDirty();
+}
+
+// Sube imágenes/videos a R2 (mismo Worker que el chat) y los deja dentro de la nota.
+function isNotesEditorOpen() {
+    return isNotesPanelOpen() && !!currentNote;
+}
+
+async function attachFilesToNote(files) {
+    if (!currentNote || !files || files.length === 0) return;
+    const tokens = [];
+    try {
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
+                alert(`"${file.name}" no es imagen ni video.`);
+                continue;
+            }
+            notesUi.status.textContent = `Subiendo ${i + 1}/${files.length}…`;
+            const uploaded = await uploadToR2('chat', file);
+            tokens.push(`[[${file.type.startsWith('video/') ? 'video' : 'imagen'}:${uploaded.url}]]`);
+        }
+    } catch (err) {
+        console.error(err);
+        alert('No se pudo subir el archivo: ' + (err && err.message ? err.message : err));
+    }
+    notesUi.status.textContent = '';
+    insertMediaTokensInNote(tokens);
 }
 
 function markNoteDirty() {
@@ -410,7 +575,7 @@ async function saveCurrentNote(showFeedback) {
     const payload = {
         title: notesUi.titleInput.value.trim(),
         folder: notesUi.folderInput.value.trim() || null,
-        body: notesUi.textarea.value,
+        body: serializeNoteSegments(noteSegments),
         updated_at: new Date().toISOString()
     };
     try {

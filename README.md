@@ -11,6 +11,10 @@ Chat con Supabase (auth, mensajes, mensajes privados), Cloudflare R2 (imágenes,
 - `music.js`: radio, música, álbumes (incluye álbumes ocultos) y reproductor.
 - `games.js`, `lock.js`, `auth.js`, `media-api.js`, `media-picker.js`, `whatsnew.js`, `passwords.js`.
 
+## Versionado
+- Semántico (`MAYOR.MENOR.PARCHE`); versión actual: **2.6.0**. Cada entrega se empaqueta como `Supabase-Chat-vX.Y.Z.zip` (excluido de Git con `.gitignore`).
+- `scripts/git-history.ps1` (PowerShell) y `scripts/git-history.sh` (bash): comandos de commit fechados por versión.
+
 ## Base de datos
 - `sql/pending_drafts.sql`: tabla del respaldo del mensaje pendiente (ejecutar una vez en Supabase).
 

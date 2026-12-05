@@ -24,6 +24,8 @@ al más antiguo. Formato libre, en español, pensado para que cualquiera
 
 ### 🔎 Filtros
 - Barra con Todos / Imágenes / Videos / Enlaces + buscador + selector de sección (los sin título se numeran "Sección sin título N"). Se combinan entre sí. Actúan sobre lo ya cargado en pantalla (no consultan la base de datos).
+- **Contraer todo / Desplegar todo** en la barra de filtros (chat, mensajes privados y notas).
+- Notas: el editor ahora es por bloques, los separadores se ven como barras también al editar (renombrar con ✏️, quitar con ×; el texto se conserva); se pueden adjuntar imágenes y videos (➕ Adjuntar o pegar) y se guardan en la nota como `[[imagen:URL]]` / `[[video:URL]]`; sin barra de desplazamiento horizontal.
 - Archivos nuevos: `js/sections.js` (compartido), `js/notes.js`, `sql/notes_and_sections.sql`.
 
 ## 2026-11-12 — v2.5.1
