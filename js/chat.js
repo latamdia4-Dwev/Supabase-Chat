@@ -6,11 +6,21 @@ let oldestMessageTimestamp = null;
 let isLoadingOlderMessages = false;
 let noMoreOlderMessages = false;
 
+// Filtros y secciones del chat general (ver js/sections.js)
+const chatSections = messagesContainer ? createSectionController(messagesContainer) : null;
+if (chatSections && messagesContainer.parentNode) {
+    messagesContainer.parentNode.insertBefore(chatSections.bar, messagesContainer);
+}
+
 // Los archivos pegados van a la cola de los mensajes privados si hay una
 // conversación abierta; si no, a la cola del chat general.
 function queueFileForActiveTarget(file) {
-    if (typeof isDmConversationOpen === 'function' && isDmConversationOpen()) {
-        dmAddFiles([file]);
+    // Con una nota abierta, lo pegado se adjunta a la nota
+    if (typeof isNotesEditorOpen === 'function' && isNotesEditorOpen()) {
+        attachFilesToNote([file]);
+    } else if (typeof isDmConversationOpen === 'function' && isDmConversationOpen()) {
+        dmQueueFiles.push(file);
+        updateDmFilePreview();
     } else {
         queueFiles.push(file);
         updateFilePreview();
@@ -330,6 +340,9 @@ function renderMessage(msg, prepend = false) {
     const showingDeleted = isAdmin && myIsRealAdmin;
     if (msg.hidden && !showingDeleted) return;
 
+    // Los separadores de sección se dibujan distinto a un mensaje normal
+    if (msg.type === 'separator') { renderChatSeparator(msg, prepend); return; }
+
     // sender_id is ephemeral (changes each page load); also match by username
     // so messages from previous sessions appear on the right side.
     const isMe = msg.sender_id === mySessionId ||
@@ -401,12 +414,32 @@ function renderMessage(msg, prepend = false) {
 
     renderReactions(msgDiv, msg.id, messageReactionsCache[msg.id] || {});
 
+    tagSectionItem(msgDiv, { text: msg.text, mediaUrl: msg.image_url, searchExtra: msg.username });
+    placeChatElement(msgDiv, prepend);
+}
+
+// Inserta una burbuja/separador al final (o al inicio si es historial antiguo)
+// y vuelve a aplicar los filtros activos.
+function placeChatElement(el, prepend) {
     if (prepend) {
-        messagesContainer.insertBefore(msgDiv, messagesContainer.firstChild);
+        messagesContainer.insertBefore(el, messagesContainer.firstChild);
     } else {
-        messagesContainer.appendChild(msgDiv);
+        messagesContainer.appendChild(el);
         messagesContainer.scrollTop = messagesContainer.scrollHeight;
     }
+    if (chatSections) chatSections.scheduleApply();
+}
+
+function renderChatSeparator(msg, prepend) {
+    const el = buildSeparatorElement({
+        id: msg.id,
+        title: msg.title,
+        hidden: msg.hidden,
+        onModerate: isAdmin ? () => (msg.hidden ? restoreMessage(msg.id) : deleteMessage(msg.id)) : null,
+        moderateTitle: msg.hidden ? 'Restaurar separador' : 'Ocultar separador'
+    });
+    el.id = `msg-${msg.id}`;
+    placeChatElement(el, prepend);
 }
 
 async function loadInitialMessages() {
@@ -433,6 +466,7 @@ async function loadInitialMessages() {
             noMoreOlderMessages = false;
         }
         updateLoadMoreBar();
+        if (chatSections) chatSections.scheduleApply();
     } catch (error) {
         console.error('Error al cargar mensajes:', error);
     }
@@ -568,6 +602,7 @@ supabaseClient
         const el = document.getElementById(`msg-${payload.old.id}`);
         if (el) el.remove();
         pendingMessagesWhileHidden = pendingMessagesWhileHidden.filter(m => m.id !== payload.old.id);
+        if (chatSections) chatSections.scheduleApply();
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, payload => {
         const showingDeleted = isAdmin && myIsRealAdmin;
@@ -575,6 +610,7 @@ supabaseClient
             const el = document.getElementById(`msg-${payload.new.id}`);
             if (el) el.remove();
             pendingMessagesWhileHidden = pendingMessagesWhileHidden.filter(m => m.id !== payload.new.id);
+            if (chatSections) chatSections.scheduleApply();
             return;
         }
         // Editado, restaurado, u ocultado-pero-admin-lo-sigue-viendo: re-dibuja
@@ -599,6 +635,8 @@ function applyGuestRestrictions() {
         if (guestLoginBtn) guestLoginBtn.style.display = 'none';
     }
     if (dmToggle) dmToggle.style.display = isGuest ? 'none' : 'inline-block';
+    if (notesToggle) notesToggle.style.display = isGuest ? 'none' : 'inline-block';
+    if (separatorBtn) separatorBtn.disabled = effectiveGuest;
 }
 
 if (guestLoginBtn) {
@@ -684,6 +722,30 @@ async function sendQuickImageMessage(imageUrl) {
         console.error('Error al enviar sticker/GIF:', error);
         alert(`No se pudo enviar: ${error.message}`);
     }
+}
+
+// Separador de sección: una fila type='separator' con título opcional.
+// Todo lo que se escriba después queda dentro de esa sección hasta el siguiente separador.
+async function insertChatSeparator(title) {
+    if (isGuest && !isAdmin) { alert('Inicia sesión con tu cuenta para chatear.'); return; }
+    try {
+        const { data, error } = await supabaseClient
+            .from('messages')
+            .insert([{ type: 'separator', title: title || null, text: '', sender_id: mySessionId, username: myUsername || 'Anónimo' }])
+            .select();
+        if (error) throw error;
+        if (data && data[0] && !document.getElementById(`msg-${data[0].id}`)) renderMessage(data[0]);
+    } catch (error) {
+        console.error('Error al insertar separador:', error);
+        alert(`No se pudo insertar el separador: ${error.message} (¿ejecutaste sql/notes_and_sections.sql?)`);
+    }
+}
+
+if (separatorBtn) {
+    separatorBtn.addEventListener('click', () => {
+        if (isGuest && !isAdmin) { alert('Inicia sesión con tu cuenta para chatear.'); return; }
+        openSeparatorPrompt(separatorBtn, insertChatSeparator);
+    });
 }
 
 if (sendBtn) sendBtn.addEventListener('click', sendMessage);

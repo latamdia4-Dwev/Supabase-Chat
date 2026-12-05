@@ -6,12 +6,27 @@ al más antiguo. Formato libre, en español, pensado para que cualquiera
 
 ## 2026-12-03 — v2.6.0
 
-### 📎 Archivos de cualquier tipo en Notas personales
-- Causa: el botón ➕ de los mensajes privados solo aceptaba imágenes y videos (`accept="image/*,video/*"`) y no había forma de mostrar otros tipos.
-- En **📝 Notas personales** ahora se pueden adjuntar y pegar archivos de cualquier tipo (PDF, documentos, comprimidos, audio, etc.). Se suben con `uploadToR2('chat', …)` y aparecen como tarjeta 📎 con nombre y tamaño que se abre o descarga al hacer clic. El nombre y el tamaño viajan en el fragmento de la URL (`#file=…&size=…`), sin cambios en la base de datos.
-- En mensajes privados con otras personas se mantiene solo imagen y video (el chat global tampoco acepta otros tipos); si se intenta otro tipo, se avisa que es para Notas.
-- Nota: el Worker de Cloudflare valida tipo, tamaño y cuota por su cuenta (su código no está en este repositorio). Si rechaza un tipo de archivo, la app muestra el mensaje de error del Worker y hay que permitir ese tipo allí.
-- Se agrega `.gitignore` (excluye `*.zip`) y `scripts/git-history.ps1` / `scripts/git-history.sh` con el historial de commits fechado por versión.
+> Requiere ejecutar **una vez** `sql/notes_and_sections.sql` en Supabase (SQL Editor). Es idempotente.
+
+### 📐 Ancho del chat y legibilidad
+- Selector en el header: **Compacto** (480px), **Cómodo** (850px, por defecto) y **Amplio** (1200px); se guarda en `localStorage` (`chatWidthMode`). Por debajo de 768px el chat ocupa el 100% y el selector se oculta.
+- Burbujas: `white-space: pre-wrap`, `overflow-wrap: break-word` y `max-width: min(80%, 75ch)`.
+- El panel lateral de música solo sale al costado si queda espacio a la derecha del chat centrado (`canUseMusicSidebar()` en `ui.js`); si no, se abre encima como siempre.
+
+### 📒 Notas personales (nuevo)
+- Botón 📒 en el header (solo con cuenta personal). Notas con título, carpeta y cuerpo; agrupadas por carpeta; autoguardado a los 2 s.
+- Ocultar sin borrar: `is_hidden = true`; interruptor "Mostrar notas ocultas" para verlas y restaurarlas. La tabla no tiene política de DELETE.
+- Las "Notas personales" por mensajes (📝 dentro de 💬) siguen funcionando.
+
+### ➖ Separadores de sección
+- Botón ➖ junto al cuadro de texto (chat y mensajes privados) y en el editor de notas: popover con título opcional. Chat/DM guardan una fila `type = 'separator'` con `title`; en notas se escribe la línea `**************** Título ****************` en el texto.
+- Cada separador abre una sección que dura hasta el siguiente; flecha ▼/▶ para colapsar/expandir.
+
+### 🔎 Filtros
+- Barra con Todos / Imágenes / Videos / Enlaces + buscador + selector de sección (los sin título se numeran "Sección sin título N"). Se combinan entre sí. Actúan sobre lo ya cargado en pantalla (no consultan la base de datos).
+- **Contraer todo / Desplegar todo** en la barra de filtros (chat, mensajes privados y notas).
+- Notas: el editor ahora es por bloques, los separadores se ven como barras también al editar (renombrar con ✏️, quitar con ×; el texto se conserva); se pueden adjuntar imágenes y videos (➕ Adjuntar o pegar) y se guardan en la nota como `[[imagen:URL]]` / `[[video:URL]]`; sin barra de desplazamiento horizontal.
+- Archivos nuevos: `js/sections.js` (compartido), `js/notes.js`, `sql/notes_and_sections.sql`.
 
 ## 2026-11-12 — v2.5.1
 
