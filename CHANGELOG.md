@@ -20,6 +20,13 @@ al más antiguo. Formato libre, en español, pensado para que cualquiera
 - Notas: los bloques de texto usan todo el ancho (antes se cortaban en ~75 caracteres y quedaba un vacío a la derecha). Zonas de los bordes del modo Enfoque más anchas (16px).
 - El botón Enviar ya no se corta.
 
+### 📋 Especificación v2 y casos límite
+- Nueva `docs/especificacion-ui-v2.md`: la especificación de esta entrega con criterios de aceptación, orden de capas y casos de táctil, teclado y ventanas chicas. La original queda en `docs/mejoras_ui_notas_navegacion_reproductor.md`.
+- Teclado: con `Tab` la barra auto-oculta y las barras del modo Enfoque aparecen y no se esconden mientras tienen el foco (por ejemplo, al escribir el título de la nota).
+- Cerrar Notas sale del modo Enfoque.
+- Pantalla completa: las burbujas del chat llegan al 85% del ancho (antes 75 caracteres).
+- Con "reducir movimiento" activado en el sistema, las barras aparecen sin animación.
+
 ### 🖥️ Pantalla completa (vista tipo WhatsApp Web)
 - Nueva opción **Pantalla completa** en el selector del header: el chat ocupa el 100% del ancho y alto, sin márgenes. La preferencia se guarda en `localStorage` (`chatWidthMode`).
 - El selector de ancho no tenía código que lo aplicara: ahora `applyChatWidthMode()` en `ui.js` maneja Compacto / Cómodo / Amplio / Pantalla completa.

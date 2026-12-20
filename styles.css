@@ -3489,7 +3489,8 @@ body.chat-fullscreen-body {
 }
 
 .notes-panel.notes-focus .notes-edge-left:hover ~ .notes-list-view,
-.notes-panel.notes-focus .notes-list-view:hover {
+.notes-panel.notes-focus .notes-list-view:hover,
+.notes-panel.notes-focus .notes-list-view:focus-within {
     transform: none;
 }
 
@@ -3524,7 +3525,8 @@ body.chat-fullscreen-body {
 }
 
 .notes-panel.notes-focus .notes-edge-top:hover ~ .notes-chrome,
-.notes-panel.notes-focus .notes-chrome:hover {
+.notes-panel.notes-focus .notes-chrome:hover,
+.notes-panel.notes-focus .notes-chrome:focus-within {
     transform: none;
 }
 
@@ -3546,7 +3548,8 @@ body.chat-fullscreen-body {
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 
-.chat-container.header-autohide.header-peek .chat-header {
+.chat-container.header-autohide.header-peek .chat-header,
+.chat-container.header-autohide .chat-header:focus-within {
     transform: none;
 }
 
@@ -3572,4 +3575,18 @@ body.chat-fullscreen-body {
     width: auto;
     padding: 0 14px;
     border-radius: 18px;
+}
+
+/* Pantalla completa: las burbujas aprovechan más ancho (75ch dejaba medio chat vacío) */
+.chat-container.chat-fullscreen .message {
+    max-width: 85%;
+}
+
+/* Sin animaciones de deslizamiento si el sistema pide menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+    .chat-container.header-autohide .chat-header,
+    .notes-panel.notes-focus .notes-chrome,
+    .notes-panel.notes-focus .notes-list-view {
+        transition: none;
+    }
 }

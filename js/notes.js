@@ -293,6 +293,7 @@ function closeNotesPanel() {
     if (!notesPanel) return;
     if (noteDirty) saveCurrentNote(false);
     closeSeparatorPrompt();
+    setNotesFocus(false);
     notesPanel.style.display = 'none';
     if (typeof showDimControls === 'function') showDimControls('hidden-by-notes');
 }
