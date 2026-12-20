@@ -42,6 +42,90 @@ async function uploadToR2(kind, file) {
     return payload;
 }
 
+// ── SUBIDA POR FRAGMENTOS (videos) ─────────────────────────────────────
+// En redes que bloquean o cortan POST grandes, el video se parte con
+// file.slice() en bloques de 1 MB y se envía uno por uno (POST /upload/chunk).
+// No se recomprime nada: el Worker junta los bytes en orden y guarda el
+// archivo idéntico en R2 (ver cloudflare-worker/chunked-upload.js).
+const UPLOAD_CHUNK_SIZE = 1024 * 1024;
+const UPLOAD_CHUNK_RETRIES = 3;
+
+function newUploadId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+
+async function postChunk(kind, token, file, uploadId, index, total) {
+    const start = index * UPLOAD_CHUNK_SIZE;
+    const body = file.slice(start, Math.min(start + UPLOAD_CHUNK_SIZE, file.size));
+    let lastErr = null;
+    for (let attempt = 0; attempt < UPLOAD_CHUNK_RETRIES; attempt++) {
+        try {
+            const res = await fetch(`${MEDIA_API_URL}/upload/chunk`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'application/octet-stream',
+                    'X-Upload-Kind': kind,
+                    'X-File-Id': uploadId,
+                    'X-Chunk-Index': String(index),
+                    'X-Total-Chunks': String(total),
+                    'X-File-Type': file.type || 'application/octet-stream',
+                    'X-File-Name': encodeURIComponent(file.name || 'archivo')
+                },
+                body
+            });
+            let payload = null;
+            try { payload = await res.json(); } catch (e) { /* sin cuerpo JSON */ }
+            if (res.status === 404 || res.status === 405) {
+                const err = new Error('El Worker no tiene /upload/chunk');
+                err.chunkUnsupported = true;
+                throw err;
+            }
+            if (!res.ok) throw new Error((payload && payload.error) || `Error ${res.status} en el fragmento ${index + 1}/${total}.`);
+            return payload;
+        } catch (err) {
+            if (err.chunkUnsupported) throw err;
+            lastErr = err;
+            await new Promise(r => setTimeout(r, 500 * (attempt + 1)));
+        }
+    }
+    throw lastErr;
+}
+
+// Igual que uploadToR2 pero por fragmentos. onProgress(0..1) opcional.
+async function uploadToR2Chunked(kind, file, onProgress) {
+    assertMediaApiConfigured();
+    const token = await getAccessToken();
+    if (!token) throw new Error('Tu sesión expiró. Inicia sesión de nuevo.');
+
+    const total = Math.max(1, Math.ceil(file.size / UPLOAD_CHUNK_SIZE));
+    const uploadId = newUploadId();
+    let payload = null;
+    for (let i = 0; i < total; i++) {
+        payload = await postChunk(kind, token, file, uploadId, i, total);
+        if (onProgress) onProgress((i + 1) / total);
+    }
+    if (!payload || !payload.url && !payload.key) throw new Error('El servidor no devolvió el archivo ensamblado.');
+    return payload;
+}
+
+// Punto único para subir medios: los videos van por fragmentos; si el Worker
+// todavía no tiene /upload/chunk, se usa la subida normal para no romper nada.
+async function uploadMediaFile(kind, file, onProgress) {
+    if (file.type && file.type.startsWith('video/')) {
+        try {
+            return await uploadToR2Chunked(kind, file, onProgress);
+        } catch (err) {
+            if (!err.chunkUnsupported) throw err;
+            console.warn('Subida por fragmentos no disponible en el Worker; usando subida normal.');
+        }
+    }
+    const result = await uploadToR2(kind, file);
+    if (onProgress) onProgress(1);
+    return result;
+}
+
 // URL temporal de reproducción (se cachea hasta poco antes de vencer).
 const r2SignedUrlCache = new Map();
 

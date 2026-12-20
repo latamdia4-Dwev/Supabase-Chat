@@ -85,6 +85,29 @@ function appendMessageText(container, text, isHidden) {
     return el;
 }
 
+// Mantiene la vista pegada al último mensaje mientras el usuario esté abajo.
+// Las imágenes/videos terminan de cargar después de dibujarse y agrandan el
+// contenido: sin esto la vista quedaba a mitad del historial al abrir un chat.
+function keepScrollPinnedToBottom(container) {
+    if (!container) return;
+    let pinned = true;
+    container.addEventListener('scroll', () => {
+        pinned = container.scrollHeight - container.scrollTop - container.clientHeight < 80;
+    }, { passive: true });
+    const restick = () => { if (pinned) container.scrollTop = container.scrollHeight; };
+    // load/loadedmetadata no burbujean: se escuchan en fase de captura
+    container.addEventListener('load', restick, true);
+    container.addEventListener('loadedmetadata', restick, true);
+    // También si el cuadro se achica (barra de filtros que crece, cambio de vista, ventana)
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(restick).observe(container);
+}
+
+function scrollToLatest(container) {
+    if (!container) return;
+    container.scrollTop = container.scrollHeight;
+    requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
+}
+
 function isMediaFile(file) {
     return !!file.type && (file.type.startsWith('image/') || file.type.startsWith('video/'));
 }
