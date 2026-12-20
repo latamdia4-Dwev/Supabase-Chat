@@ -26,6 +26,7 @@ al más antiguo. Formato libre, en español, pensado para que cualquiera
 - Cerrar Notas sale del modo Enfoque.
 - Pantalla completa: las burbujas del chat llegan al 85% del ancho (antes 75 caracteres).
 - Con "reducir movimiento" activado en el sistema, las barras aparecen sin animación.
+- Música en ventana baja: al bajar por una lista larga de canciones, el menú y el reproductor se quedan arriba. El contenedor del chat ahora crece con la lista; antes tenía alto fijo y el sticky se soltaba al pasar su borde. La barra de filtros del chat ya no aparece debajo de la lista.
 
 ### 🖥️ Pantalla completa (vista tipo WhatsApp Web)
 - Nueva opción **Pantalla completa** en el selector del header: el chat ocupa el 100% del ancho y alto, sin márgenes. La preferencia se guarda en `localStorage` (`chatWidthMode`).

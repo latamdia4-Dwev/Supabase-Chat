@@ -57,7 +57,13 @@ La columna **Estado** indica cómo está en la rama `v2.7.0-supabase-chat-pro`.
 * Las barras del reproductor se pegan **justo debajo** del header (`--header-h`), no encima de él.
 * En anchos < 768 px el header puede usar dos filas; los controles de brillo y novedades van abajo para no tapar los iconos.
 
-**Aceptación:** a 620 × 480 con el panel de música abierto y la página desplazada, el header queda en `top: 0` y el reproductor justo debajo.
+* **Listas largas de música en ventana baja (≤ 700 px de alto):** la lista no tiene scroll propio, crece y es la página la que se desplaza. Por eso el contenedor del chat también crece con la lista (`height: auto`). Un elemento sticky solo se pega dentro de su padre, y con el alto fijo el menú y el reproductor se iban al bajar por la lista. La barra de filtros del chat (Todos/Imágenes/Videos) no se muestra debajo de la lista.
+* Si 📌 está activo, el reproductor queda pegado arriba del todo y el menú aparece al pasar el cursor por el borde superior (ver 3.2).
+
+**Aceptación:**
+* a 620 × 480 con el panel de música abierto y la página desplazada, el header queda en `top: 0` y el reproductor justo debajo;
+* a 1046 × 485, en Cómodo y en Pantalla completa, con 60 canciones y la lista desplazada hasta el final, el header sigue en `top: 0` y el reproductor en `top: 59`;
+* lo mismo con 📌 activo: el reproductor queda en `top: 0` y el menú aparece con el cursor en el borde.
 
 ### 3.2. Barra auto-oculta (📌)
 * 📌 activa o desactiva el auto-ocultado. La preferencia se guarda.

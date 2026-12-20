@@ -3590,3 +3590,22 @@ body.chat-fullscreen-body {
         transition: none;
     }
 }
+
+/* Ventana baja con Música abierta: la lista crece y la PÁGINA scrollea. El
+   contenedor también crece, porque un sticky solo se pega dentro de su padre:
+   con alto fijo, el header y el reproductor se iban al pasar la lista. */
+@media (max-height: 700px) {
+    .chat-container.music-panel-open,
+    .chat-container.chat-fullscreen.music-panel-open {
+        height: auto;
+    }
+
+    .chat-container.chat-fullscreen.music-panel-open {
+        min-height: 100vh;
+    }
+
+    /* La barra de filtros del chat no va debajo de la lista de música */
+    .chat-container.music-panel-open > .sec-filter-bar {
+        display: none;
+    }
+}
