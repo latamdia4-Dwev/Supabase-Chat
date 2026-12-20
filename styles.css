@@ -76,6 +76,9 @@ body {
        queden FIJAS arriba cuando la página entera scrollea en ventanas
        bajas — con overflow:hidden en el contenedor, sticky no funciona. */
     overflow-x: hidden;
+    /* clip (no hidden) para que el contenedor no sea "scroll container":
+       así el header y las barras sticky se pegan al borde de la ventana. */
+    overflow-x: clip;
     overflow-y: visible;
     transition: background 0.3s;
     position: relative;
@@ -95,7 +98,11 @@ body {
     justify-content: space-between;
     align-items: center;
     transition: background 0.3s;
-    z-index: 10;
+    /* Pegado arriba aunque la página scrollee (ventana baja/angosta con el
+       reproductor): las opciones del menú siempre quedan a mano. */
+    position: sticky;
+    top: 0;
+    z-index: 440;
     flex-shrink: 0;
     /* Evita que el header se aplaste */
 }
@@ -482,7 +489,7 @@ body {
     /* Se queda pegada arriba mientras la página scrollea (ventanas bajas),
        en vez de desaparecer junto con el resto del contenido. */
     position: sticky;
-    top: 0;
+    top: var(--header-h, 0px);
 }
 
 .music-player-bar button {
@@ -513,7 +520,7 @@ body {
        music.js vía --progress-bar-sticky-top, porque esa altura cambia
        según el modo compacto (@media max-height). */
     position: sticky;
-    top: var(--progress-bar-sticky-top, 0px);
+    top: calc(var(--header-h, 0px) + var(--progress-bar-sticky-top, 0px));
 }
 
 /* z-index BAJO explícito por defecto: position:sticky crea su propio
@@ -3103,7 +3110,6 @@ html.brightness-dimmed {
     border-radius: 8px;
     padding: 8px 12px;
     font-size: var(--msg-font-size, 16px);
-    max-width: 75ch;
     overflow-wrap: break-word;
     min-width: 0;
 }
@@ -3478,7 +3484,7 @@ body.chat-fullscreen-body {
     top: 0;
     bottom: 0;
     left: 0;
-    width: 8px;
+    width: 16px;
     z-index: 59;
 }
 
@@ -3513,7 +3519,7 @@ body.chat-fullscreen-body {
     top: 0;
     left: 0;
     right: 0;
-    height: 8px;
+    height: 16px;
     z-index: 57;
 }
 
@@ -3526,37 +3532,30 @@ body.chat-fullscreen-body {
     padding-top: 8px;
 }
 
-/* ── BARRA SUPERIOR AUTO-OCULTABLE (📌) ── */
-.header-edge {
-    display: none;
-}
-
-/* Franja fija en el borde superior de la ventana: al pasar el cursor reaparece la barra */
-.chat-container.header-autohide .header-edge {
-    display: block;
+/* ── BARRA SUPERIOR AUTO-OCULTABLE (📌) ──
+   Fija al borde de la ventana; ui.js le pone .header-peek cuando el cursor
+   toca el borde superior y se la quita al salir de la barra. */
+.chat-container.header-autohide .chat-header {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    height: 10px;
-    z-index: 9001;
-}
-
-.chat-container.header-autohide .chat-header {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    visibility: hidden;
-    opacity: 0;
-    transition: opacity 0.2s ease, visibility 0.2s;
+    z-index: 8990; /* debajo del modo enfoque de notas (9000) */
+    transform: translateY(-100%);
+    transition: transform 0.18s ease;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 
-.chat-container.header-autohide .header-edge:hover ~ .chat-header,
-.chat-container.header-autohide .chat-header:hover {
-    visibility: visible;
-    opacity: 1;
+.chat-container.header-autohide.header-peek .chat-header {
+    transform: none;
+}
+
+@media (min-width: 768px) {
+    /* Deja libres el control de brillo (derecha) y el botón ℹ️ (izquierda) */
+    .chat-container.header-autohide .chat-header {
+        padding-left: 64px;
+        padding-right: 160px;
+    }
 }
 
 #headerAutoHideBtn {
@@ -3566,4 +3565,11 @@ body.chat-fullscreen-body {
 
 #headerAutoHideBtn.active {
     opacity: 1;
+}
+
+/* Botón Enviar: píldora con el texto completo (en círculo de 36px se cortaba) */
+.chat-form #sendBtn {
+    width: auto;
+    padding: 0 14px;
+    border-radius: 18px;
 }

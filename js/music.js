@@ -2078,7 +2078,7 @@ function repositionMusicPanel() {
     }
     let offset = 0;
     const chatHeaderEl = chatContainer.querySelector('.chat-header');
-    if (chatHeaderEl) offset += chatHeaderEl.offsetHeight;
+    if (chatHeaderEl && !chatContainer.classList.contains('header-autohide')) offset += chatHeaderEl.offsetHeight;
     if (musicPlayerBar && musicPlayerBar.style.display !== 'none') {
         offset += musicPlayerBar.offsetHeight;
     }

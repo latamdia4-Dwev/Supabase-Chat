@@ -14,6 +14,12 @@ al más antiguo. Formato libre, en español, pensado para que cualquiera
 - 📌 en el header auto-oculta la barra superior: reaparece al pasar el cursor por el borde de arriba de la ventana.
 - Reproductor: Aleatorio y Repetir tienen estado claro (fondo de acento, punto debajo, "1" en repetir una pista) y tooltips con su estado.
 
+### 🔧 Correcciones de la segunda entrega
+- Ventana baja o angosta con el reproductor: el header (Chat, Privados, Notas, Música…) queda pegado arriba aunque la página se desplace, y las barras del reproductor van justo debajo. Antes el header se iba con el scroll.
+- 📌 Barra oculta: ahora es fija al borde de la ventana y aparece siempre al tocar el borde superior (mouse o dedo); se esconde al salir de ella. Antes, fuera de Pantalla completa quedaba un hueco entre el borde y la barra y a veces no aparecía.
+- Notas: los bloques de texto usan todo el ancho (antes se cortaban en ~75 caracteres y quedaba un vacío a la derecha). Zonas de los bordes del modo Enfoque más anchas (16px).
+- El botón Enviar ya no se corta.
+
 ### 🖥️ Pantalla completa (vista tipo WhatsApp Web)
 - Nueva opción **Pantalla completa** en el selector del header: el chat ocupa el 100% del ancho y alto, sin márgenes. La preferencia se guarda en `localStorage` (`chatWidthMode`).
 - El selector de ancho no tenía código que lo aplicara: ahora `applyChatWidthMode()` en `ui.js` maneja Compacto / Cómodo / Amplio / Pantalla completa.

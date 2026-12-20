@@ -335,6 +335,8 @@ function updatePanelTopOffset() {
     const parts = [autoHidden ? null : headerEl, musicPlayerBar, musicProgressBar];
     const offset = parts.reduce((sum, el) => sum + (el ? el.offsetHeight : 0), 0);
     chatContainer.style.setProperty('--panel-top', `${offset}px`);
+    // Altura del header sticky: las barras del reproductor se pegan justo debajo
+    chatContainer.style.setProperty('--header-h', `${autoHidden || !headerEl ? 0 : headerEl.offsetHeight}px`);
 }
 
 if (chatContainer) {
@@ -379,6 +381,37 @@ function applyHeaderAutoHide(on) {
     if (headerAutoHideBtn) headerAutoHideBtn.classList.toggle('active', on);
     try { localStorage.setItem('headerAutoHide', on ? '1' : '0'); } catch (err) { /* sin localStorage */ }
     updatePanelTopOffset();
+    if (typeof repositionMusicPanel === 'function') repositionMusicPanel();
+}
+
+// Barra oculta: aparece al tocar el borde superior (mouse o dedo) y se va al salir de ella
+const autoHideHeaderEl = chatContainer ? chatContainer.querySelector('.chat-header') : null;
+let headerPeekTimer = null;
+function peekHeaderAtEdge(e) {
+    if (!chatContainer || !chatContainer.classList.contains('header-autohide')) return;
+    if (e.clientY > 16) {
+        // En pantallas táctiles no hay mouseleave: un toque fuera de la barra la esconde
+        if (e.type === 'pointerdown' && autoHideHeaderEl && !autoHideHeaderEl.contains(e.target)) {
+            chatContainer.classList.remove('header-peek');
+        }
+        return;
+    }
+    clearTimeout(headerPeekTimer);
+    chatContainer.classList.add('header-peek');
+}
+document.addEventListener('mousemove', peekHeaderAtEdge, { passive: true });
+document.addEventListener('pointerdown', peekHeaderAtEdge, { passive: true });
+if (autoHideHeaderEl) {
+    autoHideHeaderEl.addEventListener('mouseenter', () => clearTimeout(headerPeekTimer));
+    autoHideHeaderEl.addEventListener('mouseleave', () => {
+        clearTimeout(headerPeekTimer);
+        headerPeekTimer = setTimeout(() => {
+            // No se esconde mientras se usa un <select> de la barra (su lista sale fuera de ella)
+            if (autoHideHeaderEl.matches(':hover') || autoHideHeaderEl.contains(document.activeElement) &&
+                document.activeElement.tagName === 'SELECT') return;
+            chatContainer.classList.remove('header-peek');
+        }, 350);
+    });
 }
 if (headerAutoHideBtn) headerAutoHideBtn.addEventListener('click', () => {
     applyHeaderAutoHide(!chatContainer.classList.contains('header-autohide'));
