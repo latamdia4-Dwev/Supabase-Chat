@@ -4,6 +4,40 @@ Todos los cambios notables del proyecto se registran aquí, del más reciente
 al más antiguo. Formato libre, en español, pensado para que cualquiera
 (no solo quien programó) entienda qué cambió y por qué.
 
+## 2026-12-20 — v2.7.0
+
+> Recomendado: ejecutar **una vez** `sql/separator_delete.sql` en Supabase y agregar `cloudflare-worker/chunked-upload.js` al Worker de R2 (instrucciones dentro del archivo). Sin eso todo sigue funcionando: el separador se oculta en vez de borrarse y los videos se suben en una sola petición.
+
+### 🖥️ Pantalla completa (vista tipo WhatsApp Web)
+- Nueva opción **Pantalla completa** en el selector del header: el chat ocupa el 100% del ancho y alto, sin márgenes. La preferencia se guarda en `localStorage` (`chatWidthMode`).
+- El selector de ancho no tenía código que lo aplicara: ahora `applyChatWidthMode()` en `ui.js` maneja Compacto / Cómodo / Amplio / Pantalla completa.
+- Barra lateral izquierda fija (desde 768px): accesos a 📒 Notas y 💬 Mensajes privados, "Último mensaje" y la lista de secciones del chat (un clic lleva al separador).
+- En Notas y Mensajes privados se ve la lista a la izquierda y la nota / conversación abierta a la derecha al mismo tiempo.
+
+### ↔️ Sin desbordamiento horizontal con el panel de música
+- Antes el panel lateral salía a la derecha del chat aunque no cupiera y aparecía barra de desplazamiento horizontal. Ahora `canUseMusicSidebar()` solo lo pone al costado si entra entero en la ventana; si no, se abre encima del chat. En Pantalla completa va dentro del chat a la derecha y el chat se angosta.
+- `body` con `overflow-x: hidden` como respaldo.
+
+### ⬇️ Chat desde el último mensaje
+- La vista se mantiene pegada al final mientras estés abajo, aunque las fotos/videos terminen de cargar después o la barra de filtros cambie de alto (`keepScrollPinnedToBottom` en `msg-utils.js`).
+- Mensajes privados: se cargaban los 200 mensajes **más antiguos**; ahora los 200 más recientes.
+- "Cargar mensajes anteriores ↑" sigue igual (conserva la posición de lectura).
+
+### ✂️ Eliminar separadores del chat
+- Botón × en cada separador (usuarios con cuenta y admin): borra solo la fila del separador; los mensajes de antes y después no se tocan. Sin la política de `sql/separator_delete.sql` lo oculta (`hidden = true`).
+
+### 📒 Notas
+- Toda nota nueva empieza con un separador y se abre en modo edición, lista para escribir debajo.
+- **Agregar separador** ya no corta el texto en el cursor: agrega un bloque nuevo y vacío justo debajo de la sección activa (o al final).
+- Imágenes y videos: ➕ Adjuntar, pegar (Ctrl+V), **arrastrar y soltar** sobre la nota, y pegar un enlace directo (`.jpg`, `.png`, `.mp4`…) los inserta como medio. En modo edición se ve una vista previa bajo cada bloque.
+- Filtros de la lista: carpeta, con multimedia / imágenes / videos, notas ocultas y orden por modificación o creación. Las tarjetas muestran 🖼️/🎬 si la nota tiene medios.
+- Dentro de la nota, los filtros Imágenes/Videos reconocen los medios adjuntos (`[[imagen:]]` / `[[video:]]`) también en modo edición.
+
+### 📦 Videos por fragmentos (redes restringidas)
+- Los videos (chat, mensajes privados y notas) se parten con `file.slice()` en bloques de 1 MB y se envían uno por uno a `POST /upload/chunk` con `X-File-Id`, `X-Chunk-Index` y `X-Total-Chunks`; cada bloque se reintenta hasta 3 veces. El Worker los junta en orden y guarda el archivo idéntico (sin recomprimir). Progreso en % en el botón Enviar / estado de la nota.
+- Si el Worker todavía no tiene la ruta (404), se usa la subida normal.
+- La alternativa por WebSockets/WebRTC (3.2) no se implementó.
+
 ## 2026-12-03 — v2.6.0
 
 > Requiere ejecutar **una vez** `sql/notes_and_sections.sql` en Supabase (SQL Editor). Es idempotente.
