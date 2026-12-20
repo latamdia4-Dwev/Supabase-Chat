@@ -17,6 +17,7 @@ function showDmListView() {
     if (dmListView) dmListView.style.display = 'flex';
     if (dmChatView) dmChatView.style.display = 'none';
     if (dmBackBtn) dmBackBtn.style.display = 'none';
+    if (dmPanel) dmPanel.classList.remove('conv-open');
     if (dmTitle) dmTitle.textContent = 'Mensajes privados';
     unsubscribeDmChannel();
     currentConversationId = null;
@@ -48,6 +49,7 @@ function openConversationView() {
     if (dmListView) dmListView.style.display = 'none';
     if (dmChatView) dmChatView.style.display = 'flex';
     if (dmBackBtn) dmBackBtn.style.display = 'inline-block';
+    if (dmPanel) dmPanel.classList.add('conv-open'); // Pantalla completa: lista + conversación a la vez
 
     if (dmTitle) {
         if (adminViewingOthers) {
@@ -487,14 +489,15 @@ async function loadDmMessages() {
         const { data, error } = await supabaseClient
             .from('private_messages').select('*')
             .eq('conversation_id', currentConversationId)
-            .order('created_at', { ascending: true }).limit(200);
+            .order('created_at', { ascending: false }).limit(200);
         if (error) throw error;
-        (data || []).forEach(msg => {
+        // Los 200 MÁS RECIENTES (antes eran los 200 más antiguos), en orden cronológico
+        (data || []).reverse().forEach(msg => {
             dmRenderedIds.add(msg.id);
             if (msg.id > dmLastKnownId) dmLastKnownId = msg.id;
             renderDmMessage(msg);
         });
-        dmMessages.scrollTop = dmMessages.scrollHeight;
+        scrollToLatest(dmMessages);
     } catch (err) {
         console.error(err);
         dmMessages.innerHTML = '<div class="dm-empty">Error al cargar la conversación.</div>';
@@ -624,7 +627,7 @@ async function sendDmMessage() {
             let pendingText = text;
             while (dmQueueFiles.length > 0) {
                 const queuedFile = dmQueueFiles[0];
-                const uploaded = await uploadToR2('chat', queuedFile);
+                const uploaded = await uploadMediaFile('chat', queuedFile, p => { if (dmSendBtn) dmSendBtn.textContent = `${Math.round(p * 100)}%`; });
                 // Archivos que no son imagen/video: se guarda el nombre y tamaño en el fragmento de
                 // la URL (#file=...&size=...), que no viaja al servidor, para mostrar una tarjeta.
                 const attachmentUrl = isMediaFile(queuedFile) ? uploaded.url : buildFileAttachmentUrl(uploaded.url, queuedFile);
@@ -650,7 +653,7 @@ async function sendDmMessage() {
         alert('No se pudo enviar el mensaje: ' + (err && err.message ? err.message : err));
     } finally {
         isDmSending = false;
-        if (dmSendBtn) dmSendBtn.disabled = false;
+        if (dmSendBtn) { dmSendBtn.disabled = false; dmSendBtn.textContent = 'Enviar'; }
         if (dmMsgInput) dmMsgInput.focus();
     }
 }
@@ -672,3 +675,5 @@ if (document.readyState === 'loading') {
 } else {
     injectSelfChatShortcut();
 }
+
+keepScrollPinnedToBottom(dmMessages);

@@ -34,19 +34,32 @@ document.addEventListener('paste', async (event) => {
     let handledLegacy = false;
     let sawFileItemButEmpty = false;
 
-    for (let i = 0; i < items.length; i++) {
-        if (items[i].kind === 'file') {
-            const file = items[i].getAsFile();
-            if (file && file.size > 0 && (file.type.startsWith('image/') || file.type.startsWith('video/'))) {
-                queueFileForActiveTarget(file);
-                handledLegacy = true;
-            } else if (file) {
-                sawFileItemButEmpty = true;
-            }
-        }
+    // .files trae TODOS los archivos copiados en el Explorador (items a veces solo el primero)
+    let pastedFiles = Array.from(clipboardData.files || []);
+    if (!pastedFiles.length) {
+        pastedFiles = Array.from(items).filter(it => it.kind === 'file').map(it => it.getAsFile()).filter(Boolean);
     }
+    const mediaFiles = [];
+    pastedFiles.forEach(raw => {
+        const file = asMediaFile(raw);
+        if (file) {
+            mediaFiles.push(file);
+            handledLegacy = true;
+        } else if (!raw.size) {
+            sawFileItemButEmpty = true;
+        } else {
+            alert(`"${raw.name}" no es una imagen ni un video que se pueda pegar.`);
+            handledLegacy = true; // que no se pegue el nombre como texto
+        }
+    });
+    // A una nota van todos juntos (una sola fila de subida con "1/3, 2/3…")
+    if (mediaFiles.length && typeof isNotesEditorOpen === 'function' && isNotesEditorOpen()) attachFilesToNote(mediaFiles);
+    else mediaFiles.forEach(queueFileForActiveTarget);
 
-    if (handledLegacy) return;
+    // Archivo binario: que no se pegue además como texto
+    if (handledLegacy) { event.preventDefault(); return; }
+    // Texto normal (incluidos enlaces): se pega tal cual, sin pedir acceso al portapapeles
+    if (!sawFileItemButEmpty && Array.from(items).some(it => it.kind === 'string')) return;
 
     if (navigator.clipboard && navigator.clipboard.read) {
         try {
@@ -431,15 +444,42 @@ function placeChatElement(el, prepend) {
 }
 
 function renderChatSeparator(msg, prepend) {
+    const canDelete = !isGuest || isAdmin;
     const el = buildSeparatorElement({
         id: msg.id,
         title: msg.title,
         hidden: msg.hidden,
-        onModerate: isAdmin ? () => (msg.hidden ? restoreMessage(msg.id) : deleteMessage(msg.id)) : null,
-        moderateTitle: msg.hidden ? 'Restaurar separador' : 'Ocultar separador'
+        onModerate: msg.hidden
+            ? (isAdmin ? () => restoreMessage(msg.id) : null)
+            : (canDelete ? () => deleteChatSeparator(msg.id) : null),
+        moderateTitle: msg.hidden ? 'Restaurar separador' : 'Eliminar separador (los mensajes se conservan)'
     });
     el.id = `msg-${msg.id}`;
     placeChatElement(el, prepend);
+}
+
+// Borra SOLO la fila del separador (type = 'separator'); los mensajes de antes
+// y de después no se tocan. Sin política de DELETE en la base de datos
+// (sql/separator_delete.sql), se oculta (hidden = true) como respaldo.
+async function deleteChatSeparator(id) {
+    if (isGuest && !isAdmin) return;
+    if (!confirm('¿Eliminar este separador? Los mensajes no se borran.')) return;
+    try {
+        const { data, error } = await supabaseClient
+            .from('messages').delete().eq('id', id).eq('type', 'separator').select('id');
+        if (error) throw error;
+        if (!data || data.length === 0) {
+            const { error: hideErr } = await supabaseClient
+                .from('messages').update({ hidden: true }).eq('id', id).eq('type', 'separator');
+            if (hideErr) throw hideErr;
+        }
+        const el = document.getElementById(`msg-${id}`);
+        if (el) el.remove();
+        if (chatSections) chatSections.scheduleApply();
+    } catch (error) {
+        console.error('Error al eliminar separador:', error);
+        alert('No se pudo eliminar el separador: ' + (error.message || error));
+    }
 }
 
 async function loadInitialMessages() {
@@ -467,6 +507,7 @@ async function loadInitialMessages() {
         }
         updateLoadMoreBar();
         if (chatSections) chatSections.scheduleApply();
+        scrollToLatest(messagesContainer);
     } catch (error) {
         console.error('Error al cargar mensajes:', error);
     }
@@ -511,6 +552,8 @@ function updateLoadMoreBar() {
 }
 
 if (loadMoreBar) loadMoreBar.addEventListener('click', loadOlderMessages);
+
+keepScrollPinnedToBottom(messagesContainer);
 
 if (messagesContainer) {
     messagesContainer.addEventListener('scroll', () => {
@@ -678,7 +721,7 @@ async function sendMessage() {
                 const file = queueFiles[i];
                 // Imágenes y videos del chat viven en Cloudflare R2: el Worker
                 // valida sesión, tamaño y cuota, y devuelve la URL pública.
-                const uploaded = await uploadToR2('chat', file);
+                const uploaded = await uploadMediaFile('chat', file, p => { if (sendBtn) sendBtn.textContent = `${Math.round(p * 100)}%`; });
 
                 const { data: insertData, error: insertError } = await supabaseClient
                     .from('messages')
@@ -958,6 +1001,64 @@ function flushDraftOnClose() {
     }
 }
 window.addEventListener('pagehide', flushDraftOnClose);
+
+// ── BARRA LATERAL (solo visible en Pantalla completa, ver styles.css) ────
+// Accesos a Notas / Mensajes privados y la lista de secciones del chat: un
+// clic lleva al separador. Se actualiza sola cuando cambian los mensajes.
+// 🗨️ vuelve al chat general cerrando Notas / Privados / Música / Juegos de un clic
+const chatHomeBtn = document.getElementById('chatHomeBtn');
+if (chatHomeBtn) chatHomeBtn.addEventListener('click', () => closeOtherPanels('chat'));
+
+const chatSidebar = document.getElementById('chatSidebar');
+if (chatSidebar && messagesContainer) {
+    const nav = document.createElement('div');
+    nav.className = 'chat-sidebar-nav';
+    [['📒 Mis notas', 'notesToggle'], ['💬 Mensajes privados', 'dmToggle']].forEach(([label, id]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = label;
+        btn.addEventListener('click', () => { const t = document.getElementById(id); if (t) t.click(); });
+        nav.appendChild(btn);
+    });
+    const latestBtn = document.createElement('button');
+    latestBtn.type = 'button';
+    latestBtn.textContent = '⬇️ Último mensaje';
+    latestBtn.addEventListener('click', () => scrollToLatest(messagesContainer));
+    nav.appendChild(latestBtn);
+
+    const heading = document.createElement('div');
+    heading.className = 'chat-sidebar-heading';
+    heading.textContent = 'Secciones del chat';
+    const list = document.createElement('div');
+    list.className = 'chat-sidebar-list';
+    chatSidebar.append(nav, heading, list);
+
+    let sidebarTimer = null;
+    const refreshSidebarSections = () => {
+        sidebarTimer = null;
+        list.replaceChildren();
+        const seps = messagesContainer.querySelectorAll(':scope > .section-separator');
+        if (seps.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'chat-sidebar-empty';
+            empty.textContent = 'Sin separadores en lo cargado. Usa ➖ para crear secciones.';
+            list.appendChild(empty);
+            return;
+        }
+        let untitled = 0;
+        seps.forEach(sep => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = (sep.dataset.secTitle || '').trim() || `Sección sin título ${++untitled}`;
+            btn.addEventListener('click', () => sep.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+            list.appendChild(btn);
+        });
+    };
+    new MutationObserver(() => {
+        if (!sidebarTimer) sidebarTimer = setTimeout(refreshSidebarSections, 150);
+    }).observe(messagesContainer, { childList: true });
+    refreshSidebarSections();
+}
 
 refreshCurrentUserId();
 loadInitialMessages();

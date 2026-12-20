@@ -85,6 +85,45 @@ function appendMessageText(container, text, isHidden) {
     return el;
 }
 
+// Mantiene la vista pegada al último mensaje mientras el usuario esté abajo.
+// Las imágenes/videos terminan de cargar después de dibujarse y agrandan el
+// contenido: sin esto la vista quedaba a mitad del historial al abrir un chat.
+function keepScrollPinnedToBottom(container) {
+    if (!container) return;
+    let pinned = true;
+    container.addEventListener('scroll', () => {
+        pinned = container.scrollHeight - container.scrollTop - container.clientHeight < 80;
+    }, { passive: true });
+    const restick = () => { if (pinned) container.scrollTop = container.scrollHeight; };
+    // load/loadedmetadata no burbujean: se escuchan en fase de captura
+    container.addEventListener('load', restick, true);
+    container.addEventListener('loadedmetadata', restick, true);
+    // También si el cuadro se achica (barra de filtros que crece, cambio de vista, ventana)
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(restick).observe(container);
+}
+
+function scrollToLatest(container) {
+    if (!container) return;
+    container.scrollTop = container.scrollHeight;
+    requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
+}
+
+// Windows no siempre da tipo MIME a lo pegado desde el Explorador (.mkv, .mov…):
+// se deduce por la extensión. Devuelve el File con tipo image/ o video/, o null.
+const MEDIA_EXT_TYPES = {
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+    avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', heic: 'image/heic',
+    mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime',
+    mkv: 'video/x-matroska', avi: 'video/x-msvideo', '3gp': 'video/3gpp', wmv: 'video/x-ms-wmv'
+};
+function asMediaFile(file) {
+    if (!file || !file.size) return null;
+    if (/^(image|video)\//.test(file.type)) return file;
+    const ext = (file.name || '').split('.').pop().toLowerCase();
+    const type = MEDIA_EXT_TYPES[ext];
+    return type ? new File([file], file.name, { type, lastModified: file.lastModified }) : null;
+}
+
 function isMediaFile(file) {
     return !!file.type && (file.type.startsWith('image/') || file.type.startsWith('video/'));
 }

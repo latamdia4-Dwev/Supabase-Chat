@@ -297,12 +297,26 @@ function isMusicSidebarLayout() {
     return window.innerWidth >= 960 && window.innerHeight > 700;
 }
 
+// El panel lateral de música solo va al costado si cabe entero dentro de la
+// ventana; si no, se abre encima del chat (antes empujaba la página y salía
+// una barra de desplazamiento horizontal). En Pantalla completa va dentro
+// del chat, a la derecha, y el chat se angosta para dejarle lugar.
+const MUSIC_SIDEBAR_WIDTH = 420;
+function canUseMusicSidebar() {
+    if (!chatContainer || !isMusicSidebarLayout()) return false;
+    if (chatContainer.classList.contains('chat-fullscreen')) return true;
+    const rect = chatContainer.getBoundingClientRect();
+    return rect.right + 12 + MUSIC_SIDEBAR_WIDTH <= document.documentElement.clientWidth;
+}
+
 function closeOtherPanels(except) {
-    const sidebar = isMusicSidebarLayout();
+    const sidebar = canUseMusicSidebar();
     if (except === 'music' && sidebar) return; // el panel lateral convive con los demás
 
     if (except !== 'dm' && dmPanel && dmPanel.style.display !== 'none' &&
         typeof closeDmPanel === 'function') closeDmPanel();
+    if (except !== 'notes' && typeof isNotesPanelOpen === 'function' && isNotesPanelOpen() &&
+        typeof closeNotesPanel === 'function') closeNotesPanel();
     if (except !== 'game' && typeof gamePanel !== 'undefined' && gamePanel &&
         gamePanel.style.display !== 'none' && typeof closeGamePanel === 'function') closeGamePanel();
     if (except !== 'options' && typeof closeOptionsPanel === 'function') closeOptionsPanel();
@@ -317,9 +331,12 @@ function closeOtherPanels(except) {
 function updatePanelTopOffset() {
     if (!chatContainer) return;
     const headerEl = chatContainer.querySelector('.chat-header');
-    const parts = [headerEl, musicPlayerBar, musicProgressBar];
+    const autoHidden = chatContainer.classList.contains('header-autohide');
+    const parts = [autoHidden ? null : headerEl, musicPlayerBar, musicProgressBar];
     const offset = parts.reduce((sum, el) => sum + (el ? el.offsetHeight : 0), 0);
     chatContainer.style.setProperty('--panel-top', `${offset}px`);
+    // Altura del header sticky: las barras del reproductor se pegan justo debajo
+    chatContainer.style.setProperty('--header-h', `${autoHidden || !headerEl ? 0 : headerEl.offsetHeight}px`);
 }
 
 if (chatContainer) {
@@ -332,3 +349,72 @@ if (chatContainer) {
             .forEach(el => { if (el) panelTopObserver.observe(el); });
     }
 }
+
+// ── MODO DE VISTA: Compacto / Cómodo / Amplio / Pantalla completa ───────
+// Pantalla completa ocupa toda la ventana (100vw × 100vh) con distribución
+// tipo WhatsApp Web: lista a la izquierda y lectura a la derecha (secciones
+// del chat, notas y mensajes privados). Se guarda en localStorage.
+const CHAT_WIDTH_MODES = ['compact', 'comfortable', 'wide', 'fullscreen'];
+const CHAT_WIDTH_KEY = 'chatWidthMode';
+const chatWidthSelect = document.getElementById('chatWidthSelect');
+
+function applyChatWidthMode(mode) {
+    if (!CHAT_WIDTH_MODES.includes(mode)) mode = 'comfortable';
+    if (!chatContainer) return;
+    CHAT_WIDTH_MODES.forEach(m => chatContainer.classList.toggle(`chat-${m}`, m === mode));
+    document.body.classList.toggle('chat-fullscreen-body', mode === 'fullscreen');
+    if (chatWidthSelect) chatWidthSelect.value = mode;
+    try { localStorage.setItem(CHAT_WIDTH_KEY, mode); } catch (err) { /* sin localStorage */ }
+    // Los botones flotantes, docks laterales y el panel de música se recolocan con 'resize'
+    window.dispatchEvent(new Event('resize'));
+}
+
+let savedChatWidthMode = null;
+try { savedChatWidthMode = localStorage.getItem(CHAT_WIDTH_KEY); } catch (err) { /* sin localStorage */ }
+applyChatWidthMode(savedChatWidthMode || 'comfortable');
+
+// Barra superior auto-ocultable (útil en ventana angosta o con el reproductor en una esquina)
+const headerAutoHideBtn = document.getElementById('headerAutoHideBtn');
+function applyHeaderAutoHide(on) {
+    if (!chatContainer) return;
+    chatContainer.classList.toggle('header-autohide', on);
+    if (headerAutoHideBtn) headerAutoHideBtn.classList.toggle('active', on);
+    try { localStorage.setItem('headerAutoHide', on ? '1' : '0'); } catch (err) { /* sin localStorage */ }
+    updatePanelTopOffset();
+    if (typeof repositionMusicPanel === 'function') repositionMusicPanel();
+}
+
+// Barra oculta: aparece al tocar el borde superior (mouse o dedo) y se va al salir de ella
+const autoHideHeaderEl = chatContainer ? chatContainer.querySelector('.chat-header') : null;
+let headerPeekTimer = null;
+function peekHeaderAtEdge(e) {
+    if (!chatContainer || !chatContainer.classList.contains('header-autohide')) return;
+    if (e.clientY > 16) {
+        // En pantallas táctiles no hay mouseleave: un toque fuera de la barra la esconde
+        if (e.type === 'pointerdown' && autoHideHeaderEl && !autoHideHeaderEl.contains(e.target)) {
+            chatContainer.classList.remove('header-peek');
+        }
+        return;
+    }
+    clearTimeout(headerPeekTimer);
+    chatContainer.classList.add('header-peek');
+}
+document.addEventListener('mousemove', peekHeaderAtEdge, { passive: true });
+document.addEventListener('pointerdown', peekHeaderAtEdge, { passive: true });
+if (autoHideHeaderEl) {
+    autoHideHeaderEl.addEventListener('mouseenter', () => clearTimeout(headerPeekTimer));
+    autoHideHeaderEl.addEventListener('mouseleave', () => {
+        clearTimeout(headerPeekTimer);
+        headerPeekTimer = setTimeout(() => {
+            // No se esconde mientras se usa un <select> de la barra (su lista sale fuera de ella)
+            if (autoHideHeaderEl.matches(':hover') || autoHideHeaderEl.contains(document.activeElement) &&
+                document.activeElement.tagName === 'SELECT') return;
+            chatContainer.classList.remove('header-peek');
+        }, 350);
+    });
+}
+if (headerAutoHideBtn) headerAutoHideBtn.addEventListener('click', () => {
+    applyHeaderAutoHide(!chatContainer.classList.contains('header-autohide'));
+});
+try { applyHeaderAutoHide(localStorage.getItem('headerAutoHide') === '1'); } catch (err) { /* sin localStorage */ }
+if (chatWidthSelect) chatWidthSelect.addEventListener('change', () => applyChatWidthMode(chatWidthSelect.value));

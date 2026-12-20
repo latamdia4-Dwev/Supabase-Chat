@@ -361,13 +361,19 @@ let isShuffle = false;
 let repeatMode = 'off';
 
 function updateShuffleRepeatUI() {
-    if (shuffleBtn) shuffleBtn.classList.toggle('active', isShuffle);
+    if (shuffleBtn) {
+        shuffleBtn.classList.toggle('active', isShuffle);
+        shuffleBtn.setAttribute('aria-pressed', String(isShuffle));
+        shuffleBtn.title = `Aleatorio: ${isShuffle ? 'Activado' : 'Desactivado'}`;
+    }
     if (repeatBtn) {
         repeatBtn.classList.toggle('active', repeatMode !== 'off');
+        repeatBtn.setAttribute('aria-pressed', String(repeatMode !== 'off'));
+        repeatBtn.dataset.mode = repeatMode; // CSS: "1" sobre el icono en modo una pista
         repeatBtn.textContent = repeatMode === 'one' ? '🔂' : '🔁';
-        repeatBtn.title = repeatMode === 'off' ? 'Repetir (desactivado)'
-            : repeatMode === 'all' ? 'Repetir toda la lista'
-            : 'Repetir esta pista';
+        repeatBtn.title = repeatMode === 'off' ? 'Repetir: No'
+            : repeatMode === 'all' ? 'Repetir: Lista'
+            : 'Repetir: Una pista';
     }
 }
 
@@ -2051,7 +2057,8 @@ function closeMusicPanel() {
 
 function syncSidebarModeOnResize() {
     if (chatContainer && musicPanel && musicPanel.classList.contains('open')) {
-        chatContainer.classList.toggle('music-sidebar-open', window.innerWidth >= 960);
+        // Solo al costado si cabe sin desbordar la ventana (ver canUseMusicSidebar en ui.js)
+        chatContainer.classList.toggle('music-sidebar-open', canUseMusicSidebar());
     }
     repositionMusicPanel();
 }
@@ -2071,7 +2078,7 @@ function repositionMusicPanel() {
     }
     let offset = 0;
     const chatHeaderEl = chatContainer.querySelector('.chat-header');
-    if (chatHeaderEl) offset += chatHeaderEl.offsetHeight;
+    if (chatHeaderEl && !chatContainer.classList.contains('header-autohide')) offset += chatHeaderEl.offsetHeight;
     if (musicPlayerBar && musicPlayerBar.style.display !== 'none') {
         offset += musicPlayerBar.offsetHeight;
     }

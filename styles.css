@@ -76,6 +76,9 @@ body {
        queden FIJAS arriba cuando la página entera scrollea en ventanas
        bajas — con overflow:hidden en el contenedor, sticky no funciona. */
     overflow-x: hidden;
+    /* clip (no hidden) para que el contenedor no sea "scroll container":
+       así el header y las barras sticky se pegan al borde de la ventana. */
+    overflow-x: clip;
     overflow-y: visible;
     transition: background 0.3s;
     position: relative;
@@ -95,7 +98,11 @@ body {
     justify-content: space-between;
     align-items: center;
     transition: background 0.3s;
-    z-index: 10;
+    /* Pegado arriba aunque la página scrollee (ventana baja/angosta con el
+       reproductor): las opciones del menú siempre quedan a mano. */
+    position: sticky;
+    top: 0;
+    z-index: 440;
     flex-shrink: 0;
     /* Evita que el header se aplaste */
 }
@@ -482,7 +489,7 @@ body {
     /* Se queda pegada arriba mientras la página scrollea (ventanas bajas),
        en vez de desaparecer junto con el resto del contenido. */
     position: sticky;
-    top: 0;
+    top: var(--header-h, 0px);
 }
 
 .music-player-bar button {
@@ -513,7 +520,7 @@ body {
        music.js vía --progress-bar-sticky-top, porque esa altura cambia
        según el modo compacto (@media max-height). */
     position: sticky;
-    top: var(--progress-bar-sticky-top, 0px);
+    top: calc(var(--header-h, 0px) + var(--progress-bar-sticky-top, 0px));
 }
 
 /* z-index BAJO explícito por defecto: position:sticky crea su propio
@@ -1012,10 +1019,18 @@ html.brightness-dimmed {
    derecho de la ventana — chocando con este control, que es fixed al
    viewport. Se baja debajo del header y se compacta (sin el slider,
    solo el botón) para dejar de taparlos. */
+/* Ventana angosta: el header ocupa dos filas, así que los controles flotantes
+   van justo encima de la barra de escribir, en la esquina inferior derecha. */
+@media (max-width: 767px) {
+    .floating-dim-controls {
+        top: auto;
+        bottom: 120px;
+        right: 8px;
+    }
+}
+
 @media (max-width: 480px) {
     .floating-dim-controls {
-        top: 62px;
-        right: 8px;
         padding: 3px;
     }
 
@@ -3095,7 +3110,6 @@ html.brightness-dimmed {
     border-radius: 8px;
     padding: 8px 12px;
     font-size: var(--msg-font-size, 16px);
-    max-width: 75ch;
     overflow-wrap: break-word;
     min-width: 0;
 }
@@ -3134,4 +3148,475 @@ html.brightness-dimmed {
 
 .section-separator .sep-rename {
     color: inherit;
+}
+
+/* ================================================================
+   v2.7.0 — PANTALLA COMPLETA, PANEL LATERAL SIN DESBORDE, NOTAS
+   ================================================================ */
+
+/* Nunca barra de desplazamiento horizontal en la página */
+body {
+    overflow-x: hidden;
+}
+
+/* ── Pantalla completa: todo el ancho y alto de la ventana ── */
+body.chat-fullscreen-body {
+    padding: 0;
+}
+
+.chat-container.chat-fullscreen {
+    --chat-max-width: 100%;
+    --sidebar-w: 280px;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+}
+
+.chat-sidebar {
+    display: none;
+}
+
+.chat-container.locked .chat-sidebar {
+    display: none !important;
+}
+
+@media (min-width: 768px) {
+    /* Deja libre el hueco del control de brillo (esquina superior derecha) */
+    .chat-container.chat-fullscreen .chat-header {
+        padding-right: 160px;
+    }
+
+    /* Barra lateral izquierda fija + chat a la derecha (estilo WhatsApp Web) */
+    .chat-container.chat-fullscreen .chat-sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        position: absolute;
+        left: 0;
+        top: var(--panel-top, 0px);
+        bottom: 0;
+        width: var(--sidebar-w);
+        box-sizing: border-box;
+        padding: 10px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        background: var(--bg-form);
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+        z-index: 5;
+    }
+
+    .chat-container.chat-fullscreen > .load-more-bar,
+    .chat-container.chat-fullscreen > .sec-filter-bar,
+    .chat-container.chat-fullscreen > .chat-messages,
+    .chat-container.chat-fullscreen > .preview-container,
+    .chat-container.chat-fullscreen > .media-panel,
+    .chat-container.chat-fullscreen > .chat-form {
+        margin-left: var(--sidebar-w);
+        width: auto;
+        min-width: 0;
+    }
+
+    /* Música en Pantalla completa: panel dentro del chat, a la derecha; el chat se angosta */
+    .chat-container.chat-fullscreen.music-sidebar-open .music-panel.open {
+        left: auto;
+        right: 0;
+        top: var(--panel-top, 0px);
+        height: calc(100% - var(--panel-top, 0px));
+        width: 420px;
+        max-width: 45%;
+        border-radius: 0;
+        border-width: 0 0 0 1px;
+        box-shadow: none;
+    }
+
+    .chat-container.chat-fullscreen.music-sidebar-open > .load-more-bar,
+    .chat-container.chat-fullscreen.music-sidebar-open > .sec-filter-bar,
+    .chat-container.chat-fullscreen.music-sidebar-open > .chat-messages,
+    .chat-container.chat-fullscreen.music-sidebar-open > .preview-container,
+    .chat-container.chat-fullscreen.music-sidebar-open > .media-panel,
+    .chat-container.chat-fullscreen.music-sidebar-open > .chat-form {
+        margin-right: min(420px, 45%);
+    }
+
+    /* Notas y mensajes privados: lista a la izquierda y la nota/conversación a la derecha */
+    .chat-container.chat-fullscreen .notes-body,
+    .chat-container.chat-fullscreen .dm-body {
+        flex-direction: row;
+    }
+
+    .chat-container.chat-fullscreen .notes-panel .notes-list-view,
+    .chat-container.chat-fullscreen .dm-panel .dm-list-view {
+        display: flex !important;
+    }
+
+    .chat-container.chat-fullscreen .notes-panel.note-open .notes-list-view,
+    .chat-container.chat-fullscreen .dm-panel.conv-open .dm-list-view {
+        flex: 0 0 340px;
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+}
+
+.chat-sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.chat-sidebar button {
+    background: var(--bg-input);
+    color: var(--text-input);
+    border: 1px solid #333;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 0.85em;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chat-sidebar button:hover {
+    border-color: var(--accent);
+}
+
+.chat-sidebar-heading {
+    margin-top: 8px;
+    font-size: 0.8em;
+    font-weight: bold;
+    color: var(--accent);
+}
+
+.chat-sidebar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.chat-sidebar-empty {
+    font-size: 0.78em;
+    color: #888;
+}
+
+/* Contenedores de lista + detalle (notas y mensajes privados) */
+.notes-body,
+.dm-body {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.notes-list-view,
+.notes-editor-view,
+.dm-list-view,
+.dm-chat-view {
+    min-width: 0;
+}
+
+/* ── Notas: filtros de la lista ── */
+.notes-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.notes-select {
+    background: var(--bg-input);
+    color: var(--text-input);
+    border: 1px solid #333;
+    border-radius: 10px;
+    padding: 5px 8px;
+    font-size: 0.8em;
+    max-width: 100%;
+    cursor: pointer;
+    outline: none;
+}
+
+.note-card-active {
+    outline: 2px solid var(--accent);
+}
+
+/* ── Notas: vista previa de medios en modo edición y arrastrar/soltar ── */
+.note-seg-media {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.note-seg-media img,
+.note-seg-media video {
+    max-height: 160px;
+    max-width: 100%;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.notes-editor-view.notes-drop-active {
+    outline: 2px dashed var(--accent);
+    outline-offset: -6px;
+}
+
+/* ── REPRODUCTOR: estados claros de Aleatorio y Repetir ── */
+.music-player-bar #shuffleBtn,
+.music-player-bar #repeatBtn {
+    position: relative;
+    color: #6b7280;
+    opacity: 0.6;
+    transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.music-player-bar #shuffleBtn.active,
+.music-player-bar #repeatBtn.active {
+    opacity: 1;
+    color: #fff;
+    background: rgba(var(--accent-rgb), 0.85);
+    border-radius: 8px;
+}
+
+/* Punto indicador debajo del icono cuando está activo */
+.music-player-bar #shuffleBtn.active::after,
+.music-player-bar #repeatBtn.active::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 1px;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: #fff;
+}
+
+/* Repetir una pista: número 1 sobre el icono */
+.music-player-bar #repeatBtn[data-mode="one"]::before {
+    content: '1';
+    position: absolute;
+    top: 0;
+    right: 1px;
+    font-size: 0.6em;
+    font-weight: bold;
+    line-height: 1;
+    color: #fff;
+}
+
+/* ── NOTAS: 100% del espacio y modo enfoque ── */
+.notes-body {
+    position: relative;
+}
+
+.notes-editor-view {
+    flex: 1 1 auto;
+    height: auto;
+}
+
+.notes-edge-left,
+.notes-edge-top {
+    display: none;
+}
+
+.notes-focus-exit {
+    display: none;
+}
+
+.notes-chrome {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.notes-panel.notes-focus {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    border-radius: 0;
+    z-index: 9000;
+}
+
+.notes-panel.notes-focus .notes-header {
+    display: none;
+}
+
+.notes-panel.notes-focus .notes-focus-exit {
+    display: flex;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 70;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #333;
+    border-radius: 50%;
+    background: rgba(20, 20, 20, 0.85);
+    color: #fff;
+    cursor: pointer;
+}
+
+.notes-panel.notes-focus .notes-body {
+    height: 100%;
+}
+
+.notes-panel.notes-focus .notes-list-view {
+    display: flex !important; /* openNote() la oculta con style.display */
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 300px;
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: 4px 0 16px rgba(0, 0, 0, 0.6);
+}
+
+.notes-panel.notes-focus .notes-edge-left {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 16px;
+    z-index: 59;
+}
+
+.notes-panel.notes-focus .notes-edge-left:hover ~ .notes-list-view,
+.notes-panel.notes-focus .notes-list-view:hover,
+.notes-panel.notes-focus .notes-list-view:focus-within {
+    transform: none;
+}
+
+.notes-panel.notes-focus .notes-editor-view {
+    position: relative;
+    height: 100%;
+    padding: 8px 10px 10px;
+}
+
+.notes-panel.notes-focus .notes-chrome {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 58;
+    padding: 10px 56px 10px 10px;
+    background: var(--bg-header);
+    border-bottom: 2px solid var(--accent);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    transform: translateY(-100%);
+    transition: transform 0.2s ease;
+}
+
+.notes-panel.notes-focus .notes-edge-top {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 16px;
+    z-index: 57;
+}
+
+.notes-panel.notes-focus .notes-edge-top:hover ~ .notes-chrome,
+.notes-panel.notes-focus .notes-chrome:hover,
+.notes-panel.notes-focus .notes-chrome:focus-within {
+    transform: none;
+}
+
+.notes-panel.notes-focus .note-view {
+    padding-top: 8px;
+}
+
+/* ── BARRA SUPERIOR AUTO-OCULTABLE (📌) ──
+   Fija al borde de la ventana; ui.js le pone .header-peek cuando el cursor
+   toca el borde superior y se la quita al salir de la barra. */
+.chat-container.header-autohide .chat-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 8990; /* debajo del modo enfoque de notas (9000) */
+    transform: translateY(-100%);
+    transition: transform 0.18s ease;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.chat-container.header-autohide.header-peek .chat-header,
+.chat-container.header-autohide .chat-header:focus-within {
+    transform: none;
+}
+
+@media (min-width: 768px) {
+    /* Deja libres el control de brillo (derecha) y el botón ℹ️ (izquierda) */
+    .chat-container.header-autohide .chat-header {
+        padding-left: 64px;
+        padding-right: 160px;
+    }
+}
+
+#headerAutoHideBtn {
+    font-size: 0.7em;
+    opacity: 0.5;
+}
+
+#headerAutoHideBtn.active {
+    opacity: 1;
+}
+
+/* Botón Enviar: píldora con el texto completo (en círculo de 36px se cortaba) */
+.chat-form #sendBtn {
+    width: auto;
+    padding: 0 14px;
+    border-radius: 18px;
+}
+
+/* Pantalla completa: las burbujas aprovechan más ancho (75ch dejaba medio chat vacío) */
+.chat-container.chat-fullscreen .message {
+    max-width: 85%;
+}
+
+/* Sin animaciones de deslizamiento si el sistema pide menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+    .chat-container.header-autohide .chat-header,
+    .notes-panel.notes-focus .notes-chrome,
+    .notes-panel.notes-focus .notes-list-view {
+        transition: none;
+    }
+}
+
+/* Ventana baja con Música abierta: la lista crece y la PÁGINA scrollea. El
+   contenedor también crece, porque un sticky solo se pega dentro de su padre:
+   con alto fijo, el header y el reproductor se iban al pasar la lista. */
+@media (max-height: 700px) {
+    .chat-container.music-panel-open,
+    .chat-container.chat-fullscreen.music-panel-open {
+        height: auto;
+    }
+
+    .chat-container.chat-fullscreen.music-panel-open {
+        min-height: 100vh;
+    }
+
+    /* La barra de filtros del chat no va debajo de la lista de música */
+    .chat-container.music-panel-open > .sec-filter-bar {
+        display: none;
+    }
+}
+
+/* Notas: con una subida en curso la barra (y su progreso) sigue visible en modo Enfoque */
+.notes-panel.notes-focus.notes-uploading .notes-chrome {
+    transform: none;
+}
+
+.note-video-fallback {
+    display: inline-block;
+    margin-top: 6px;
+    color: var(--accent);
 }

@@ -4,6 +4,67 @@ Todos los cambios notables del proyecto se registran aquí, del más reciente
 al más antiguo. Formato libre, en español, pensado para que cualquiera
 (no solo quien programó) entienda qué cambió y por qué.
 
+## 2026-12-20 — v2.7.0
+
+> Recomendado: ejecutar **una vez** `sql/separator_delete.sql` en Supabase y agregar `cloudflare-worker/chunked-upload.js` al Worker de R2 (instrucciones dentro del archivo). Sin eso todo sigue funcionando: el separador se oculta en vez de borrarse y los videos se suben en una sola petición.
+
+### 🎬 Pegar videos en notas
+- Ctrl+V de videos copiados en el Explorador ya funciona: Windows no le da tipo a `.mkv`/`.mov`/`.avi`, así que ahora se deduce por la extensión (`asMediaFile()` en `msg-utils.js`). Se leen todos los archivos pegados (`clipboardData.files`), no solo el primero.
+- Las subidas a una nota van en fila: varias pegadas seguidas se insertan en orden y el progreso muestra `Subiendo nombre (2/3)… 45%`. En modo Enfoque la barra queda visible mientras sube.
+- Si un archivo falla, los demás siguen y al final se avisa cuáles fallaron. Si cambias de nota durante la subida, el medio va a la nota original. Cerrar la pestaña con subidas a medias pide confirmación.
+- Videos que el navegador no reproduce muestran un enlace para abrir o descargar.
+- Especificación: `docs/especificacion-pegado-videos-notas-v2.md` (la original en `docs/especificacion_pegado_videos_notas.md`).
+
+### 🧭 Navegación, notas y reproductor (segunda entrega)
+- 🗨️ en el header vuelve al chat general de un clic, cerrando Notas, Privados, Música y Juegos. Abrir Privados o Notas también cierra la otra vista (antes quedaban encimadas).
+- Notas: **⤢ Enfoque** muestra solo la nota a pantalla completa. La lista de notas y las barras superiores aparecen al pasar el cursor por el borde izquierdo o superior; Esc o ⤡ salen del modo.
+- 📌 en el header auto-oculta la barra superior: reaparece al pasar el cursor por el borde de arriba de la ventana.
+- Reproductor: Aleatorio y Repetir tienen estado claro (fondo de acento, punto debajo, "1" en repetir una pista) y tooltips con su estado.
+
+### 🔧 Correcciones de la segunda entrega
+- Ventana baja o angosta con el reproductor: el header (Chat, Privados, Notas, Música…) queda pegado arriba aunque la página se desplace, y las barras del reproductor van justo debajo. Antes el header se iba con el scroll.
+- 📌 Barra oculta: ahora es fija al borde de la ventana y aparece siempre al tocar el borde superior (mouse o dedo); se esconde al salir de ella. Antes, fuera de Pantalla completa quedaba un hueco entre el borde y la barra y a veces no aparecía.
+- Notas: los bloques de texto usan todo el ancho (antes se cortaban en ~75 caracteres y quedaba un vacío a la derecha). Zonas de los bordes del modo Enfoque más anchas (16px).
+- El botón Enviar ya no se corta.
+
+### 📋 Especificación v2 y casos límite
+- Nueva `docs/especificacion-ui-v2.md`: la especificación de esta entrega con criterios de aceptación, orden de capas y casos de táctil, teclado y ventanas chicas. La original queda en `docs/mejoras_ui_notas_navegacion_reproductor.md`.
+- Teclado: con `Tab` la barra auto-oculta y las barras del modo Enfoque aparecen y no se esconden mientras tienen el foco (por ejemplo, al escribir el título de la nota).
+- Cerrar Notas sale del modo Enfoque.
+- Pantalla completa: las burbujas del chat llegan al 85% del ancho (antes 75 caracteres).
+- Con "reducir movimiento" activado en el sistema, las barras aparecen sin animación.
+- Música en ventana baja: al bajar por una lista larga de canciones, el menú y el reproductor se quedan arriba. El contenedor del chat ahora crece con la lista; antes tenía alto fijo y el sticky se soltaba al pasar su borde. La barra de filtros del chat ya no aparece debajo de la lista.
+
+### 🖥️ Pantalla completa (vista tipo WhatsApp Web)
+- Nueva opción **Pantalla completa** en el selector del header: el chat ocupa el 100% del ancho y alto, sin márgenes. La preferencia se guarda en `localStorage` (`chatWidthMode`).
+- El selector de ancho no tenía código que lo aplicara: ahora `applyChatWidthMode()` en `ui.js` maneja Compacto / Cómodo / Amplio / Pantalla completa.
+- Barra lateral izquierda fija (desde 768px): accesos a 📒 Notas y 💬 Mensajes privados, "Último mensaje" y la lista de secciones del chat (un clic lleva al separador).
+- En Notas y Mensajes privados se ve la lista a la izquierda y la nota / conversación abierta a la derecha al mismo tiempo.
+
+### ↔️ Sin desbordamiento horizontal con el panel de música
+- Antes el panel lateral salía a la derecha del chat aunque no cupiera y aparecía barra de desplazamiento horizontal. Ahora `canUseMusicSidebar()` solo lo pone al costado si entra entero en la ventana; si no, se abre encima del chat. En Pantalla completa va dentro del chat a la derecha y el chat se angosta.
+- `body` con `overflow-x: hidden` como respaldo.
+
+### ⬇️ Chat desde el último mensaje
+- La vista se mantiene pegada al final mientras estés abajo, aunque las fotos/videos terminen de cargar después o la barra de filtros cambie de alto (`keepScrollPinnedToBottom` en `msg-utils.js`).
+- Mensajes privados: se cargaban los 200 mensajes **más antiguos**; ahora los 200 más recientes.
+- "Cargar mensajes anteriores ↑" sigue igual (conserva la posición de lectura).
+
+### ✂️ Eliminar separadores del chat
+- Botón × en cada separador (usuarios con cuenta y admin): borra solo la fila del separador; los mensajes de antes y después no se tocan. Sin la política de `sql/separator_delete.sql` lo oculta (`hidden = true`).
+
+### 📒 Notas
+- Toda nota nueva empieza con un separador y se abre en modo edición, lista para escribir debajo.
+- **Agregar separador** ya no corta el texto en el cursor: agrega un bloque nuevo y vacío justo debajo de la sección activa (o al final).
+- Imágenes y videos: ➕ Adjuntar, pegar (Ctrl+V), **arrastrar y soltar** sobre la nota, y pegar un enlace directo (`.jpg`, `.png`, `.mp4`…) los inserta como medio. En modo edición se ve una vista previa bajo cada bloque.
+- Filtros de la lista: carpeta, con multimedia / imágenes / videos, notas ocultas y orden por modificación o creación. Las tarjetas muestran 🖼️/🎬 si la nota tiene medios.
+- Dentro de la nota, los filtros Imágenes/Videos reconocen los medios adjuntos (`[[imagen:]]` / `[[video:]]`) también en modo edición.
+
+### 📦 Videos por fragmentos (redes restringidas)
+- Los videos (chat, mensajes privados y notas) se parten con `file.slice()` en bloques de 1 MB y se envían uno por uno a `POST /upload/chunk` con `X-File-Id`, `X-Chunk-Index` y `X-Total-Chunks`; cada bloque se reintenta hasta 3 veces. El Worker los junta en orden y guarda el archivo idéntico (sin recomprimir). Progreso en % en el botón Enviar / estado de la nota.
+- Si el Worker todavía no tiene la ruta (404), se usa la subida normal.
+- La alternativa por WebSockets/WebRTC (3.2) no se implementó.
+
 ## 2026-12-03 — v2.6.0
 
 > Requiere ejecutar **una vez** `sql/notes_and_sections.sql` en Supabase (SQL Editor). Es idempotente.
