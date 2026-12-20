@@ -3356,3 +3356,214 @@ body.chat-fullscreen-body {
     outline: 2px dashed var(--accent);
     outline-offset: -6px;
 }
+
+/* ── REPRODUCTOR: estados claros de Aleatorio y Repetir ── */
+.music-player-bar #shuffleBtn,
+.music-player-bar #repeatBtn {
+    position: relative;
+    color: #6b7280;
+    opacity: 0.6;
+    transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.music-player-bar #shuffleBtn.active,
+.music-player-bar #repeatBtn.active {
+    opacity: 1;
+    color: #fff;
+    background: rgba(var(--accent-rgb), 0.85);
+    border-radius: 8px;
+}
+
+/* Punto indicador debajo del icono cuando está activo */
+.music-player-bar #shuffleBtn.active::after,
+.music-player-bar #repeatBtn.active::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 1px;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: #fff;
+}
+
+/* Repetir una pista: número 1 sobre el icono */
+.music-player-bar #repeatBtn[data-mode="one"]::before {
+    content: '1';
+    position: absolute;
+    top: 0;
+    right: 1px;
+    font-size: 0.6em;
+    font-weight: bold;
+    line-height: 1;
+    color: #fff;
+}
+
+/* ── NOTAS: 100% del espacio y modo enfoque ── */
+.notes-body {
+    position: relative;
+}
+
+.notes-editor-view {
+    flex: 1 1 auto;
+    height: auto;
+}
+
+.notes-edge-left,
+.notes-edge-top {
+    display: none;
+}
+
+.notes-focus-exit {
+    display: none;
+}
+
+.notes-chrome {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.notes-panel.notes-focus {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    border-radius: 0;
+    z-index: 9000;
+}
+
+.notes-panel.notes-focus .notes-header {
+    display: none;
+}
+
+.notes-panel.notes-focus .notes-focus-exit {
+    display: flex;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 70;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #333;
+    border-radius: 50%;
+    background: rgba(20, 20, 20, 0.85);
+    color: #fff;
+    cursor: pointer;
+}
+
+.notes-panel.notes-focus .notes-body {
+    height: 100%;
+}
+
+.notes-panel.notes-focus .notes-list-view {
+    display: flex !important; /* openNote() la oculta con style.display */
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 300px;
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: 4px 0 16px rgba(0, 0, 0, 0.6);
+}
+
+.notes-panel.notes-focus .notes-edge-left {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 8px;
+    z-index: 59;
+}
+
+.notes-panel.notes-focus .notes-edge-left:hover ~ .notes-list-view,
+.notes-panel.notes-focus .notes-list-view:hover {
+    transform: none;
+}
+
+.notes-panel.notes-focus .notes-editor-view {
+    position: relative;
+    height: 100%;
+    padding: 8px 10px 10px;
+}
+
+.notes-panel.notes-focus .notes-chrome {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 58;
+    padding: 10px 56px 10px 10px;
+    background: var(--bg-header);
+    border-bottom: 2px solid var(--accent);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    transform: translateY(-100%);
+    transition: transform 0.2s ease;
+}
+
+.notes-panel.notes-focus .notes-edge-top {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 8px;
+    z-index: 57;
+}
+
+.notes-panel.notes-focus .notes-edge-top:hover ~ .notes-chrome,
+.notes-panel.notes-focus .notes-chrome:hover {
+    transform: none;
+}
+
+.notes-panel.notes-focus .note-view {
+    padding-top: 8px;
+}
+
+/* ── BARRA SUPERIOR AUTO-OCULTABLE (📌) ── */
+.header-edge {
+    display: none;
+}
+
+/* Franja fija en el borde superior de la ventana: al pasar el cursor reaparece la barra */
+.chat-container.header-autohide .header-edge {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 10px;
+    z-index: 9001;
+}
+
+.chat-container.header-autohide .chat-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.2s ease, visibility 0.2s;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.chat-container.header-autohide .header-edge:hover ~ .chat-header,
+.chat-container.header-autohide .chat-header:hover {
+    visibility: visible;
+    opacity: 1;
+}
+
+#headerAutoHideBtn {
+    font-size: 0.7em;
+    opacity: 0.5;
+}
+
+#headerAutoHideBtn.active {
+    opacity: 1;
+}

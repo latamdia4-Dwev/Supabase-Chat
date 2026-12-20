@@ -315,6 +315,8 @@ function closeOtherPanels(except) {
 
     if (except !== 'dm' && dmPanel && dmPanel.style.display !== 'none' &&
         typeof closeDmPanel === 'function') closeDmPanel();
+    if (except !== 'notes' && typeof isNotesPanelOpen === 'function' && isNotesPanelOpen() &&
+        typeof closeNotesPanel === 'function') closeNotesPanel();
     if (except !== 'game' && typeof gamePanel !== 'undefined' && gamePanel &&
         gamePanel.style.display !== 'none' && typeof closeGamePanel === 'function') closeGamePanel();
     if (except !== 'options' && typeof closeOptionsPanel === 'function') closeOptionsPanel();
@@ -329,7 +331,8 @@ function closeOtherPanels(except) {
 function updatePanelTopOffset() {
     if (!chatContainer) return;
     const headerEl = chatContainer.querySelector('.chat-header');
-    const parts = [headerEl, musicPlayerBar, musicProgressBar];
+    const autoHidden = chatContainer.classList.contains('header-autohide');
+    const parts = [autoHidden ? null : headerEl, musicPlayerBar, musicProgressBar];
     const offset = parts.reduce((sum, el) => sum + (el ? el.offsetHeight : 0), 0);
     chatContainer.style.setProperty('--panel-top', `${offset}px`);
 }
@@ -367,4 +370,18 @@ function applyChatWidthMode(mode) {
 let savedChatWidthMode = null;
 try { savedChatWidthMode = localStorage.getItem(CHAT_WIDTH_KEY); } catch (err) { /* sin localStorage */ }
 applyChatWidthMode(savedChatWidthMode || 'comfortable');
+
+// Barra superior auto-ocultable (útil en ventana angosta o con el reproductor en una esquina)
+const headerAutoHideBtn = document.getElementById('headerAutoHideBtn');
+function applyHeaderAutoHide(on) {
+    if (!chatContainer) return;
+    chatContainer.classList.toggle('header-autohide', on);
+    if (headerAutoHideBtn) headerAutoHideBtn.classList.toggle('active', on);
+    try { localStorage.setItem('headerAutoHide', on ? '1' : '0'); } catch (err) { /* sin localStorage */ }
+    updatePanelTopOffset();
+}
+if (headerAutoHideBtn) headerAutoHideBtn.addEventListener('click', () => {
+    applyHeaderAutoHide(!chatContainer.classList.contains('header-autohide'));
+});
+try { applyHeaderAutoHide(localStorage.getItem('headerAutoHide') === '1'); } catch (err) { /* sin localStorage */ }
 if (chatWidthSelect) chatWidthSelect.addEventListener('change', () => applyChatWidthMode(chatWidthSelect.value));

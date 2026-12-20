@@ -12,10 +12,13 @@
 
 <body>
     <div class="chat-container locked" id="chatContainer">
+        <!-- Franja invisible arriba: al pasar el cursor reaparece la barra si está auto-ocultada -->
+        <div class="header-edge"></div>
         <div class="chat-header">
             <button id="adminToggle">🔑</button>
             <span>Supabase Chat Pro</span>
             <div class="header-actions">
+                <button id="headerAutoHideBtn" title="Ocultar la barra superior (pasa el cursor por arriba para verla)">📌</button>
                 <select id="chatWidthSelect" title="Ancho del chat">
                     <option value="compact">Compacto</option>
                     <option value="comfortable">Cómodo</option>
@@ -24,6 +27,7 @@
                 </select>
                 <button id="adminResetPwBtn" title="Resetear contraseña de otro usuario" class="super-admin-only" style="display:none;">🔑👤</button>
                 <button id="optionsToggle" title="Opciones">⚙️</button>
+                <button id="chatHomeBtn" title="Chat general">🗨️</button>
                 <button id="notesToggle" title="Mis notas" style="display:none;">📒</button>
                 <button id="dmToggle" title="Mensajes privados" style="display:none;">💬</button>
                 <button id="gameToggle" title="Juegos">🎮</button>

@@ -202,20 +202,29 @@ function buildNotesPanel() {
     notesUi.fileInput.accept = 'image/*,video/*';
     notesUi.fileInput.multiple = true;
     notesUi.fileInput.style.display = 'none';
+    notesUi.focusBtn = makeNotesEl('button', 'notes-chip-btn', '⤢ Enfoque');
+    notesUi.focusBtn.type = 'button';
+    notesUi.focusBtn.title = 'Modo enfoque: solo la nota a pantalla completa (Esc para salir)';
     notesUi.saveBtn = makeNotesEl('button', 'notes-primary-btn', '💾 Guardar');
     notesUi.saveBtn.type = 'button';
     notesUi.status = makeNotesEl('span', 'notes-status', '');
-    actionRow.append(notesUi.modeBtn, notesUi.sepBtn, notesUi.attachBtn, notesUi.fileInput, notesUi.saveBtn, notesUi.status);
+    actionRow.append(notesUi.modeBtn, notesUi.sepBtn, notesUi.attachBtn, notesUi.fileInput, notesUi.focusBtn, notesUi.saveBtn, notesUi.status);
 
     notesUi.view = makeNotesEl('div', 'note-view');
     noteSections = createSectionController(notesUi.view);
-    editorView.append(notesUi.titleInput, metaRow, actionRow, noteSections.bar, notesUi.view);
+    // Barras superiores agrupadas: en modo enfoque se ocultan y bajan al pasar el cursor por arriba
+    const chrome = makeNotesEl('div', 'notes-chrome');
+    chrome.append(notesUi.titleInput, metaRow, actionRow, noteSections.bar);
+    editorView.append(makeNotesEl('div', 'notes-edge-top'), chrome, notesUi.view);
     notesUi.editorView = editorView;
+    notesUi.focusExitBtn = makeNotesEl('button', 'notes-focus-exit', '⤡');
+    notesUi.focusExitBtn.type = 'button';
+    notesUi.focusExitBtn.title = 'Salir del modo enfoque (Esc)';
 
     // .notes-body: en Pantalla completa la lista y la nota abierta se ven lado a lado
     const body = makeNotesEl('div', 'notes-body');
-    body.append(listView, editorView);
-    notesPanel.append(header, body);
+    body.append(makeNotesEl('div', 'notes-edge-left'), listView, editorView);
+    notesPanel.append(header, body, notesUi.focusExitBtn);
 
     // Eventos
     notesUi.closeBtn.addEventListener('click', closeNotesPanel);
@@ -237,6 +246,8 @@ function buildNotesPanel() {
         openSeparatorPrompt(notesUi.sepBtn, insertSeparatorInNote);
     });
     notesUi.saveBtn.addEventListener('click', () => saveCurrentNote(true));
+    notesUi.focusBtn.addEventListener('click', () => setNotesFocus(!notesPanel.classList.contains('notes-focus')));
+    notesUi.focusExitBtn.addEventListener('click', () => setNotesFocus(false));
     notesUi.attachBtn.addEventListener('click', () => notesUi.fileInput.click());
     notesUi.fileInput.addEventListener('change', () => {
         const files = Array.from(notesUi.fileInput.files);
@@ -297,7 +308,16 @@ if (notesToggle) {
     });
 }
 
+// Modo enfoque: la nota ocupa toda la ventana; lista y barras aparecen al pasar el cursor por los bordes
+function setNotesFocus(on) {
+    if (!notesPanel || !notesUi.built) return;
+    const active = !!on && !!currentNote;
+    notesPanel.classList.toggle('notes-focus', active);
+    notesUi.focusBtn.textContent = active ? '⤡ Salir de enfoque' : '⤢ Enfoque';
+}
+
 function showNotesList() {
+    setNotesFocus(false);
     notesUi.listView.style.display = 'flex';
     notesUi.editorView.style.display = 'none';
     notesUi.backBtn.style.display = 'none';
@@ -768,4 +788,11 @@ async function saveCurrentNote(showFeedback) {
 // Guarda lo pendiente si la pestaña pasa a segundo plano
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && noteDirty) saveCurrentNote(false);
+});
+
+// Esc sale del modo enfoque (si no hay un visor de imagen abierto encima)
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !notesPanel || !notesPanel.classList.contains('notes-focus')) return;
+    if (lightboxModal && lightboxModal.style.display === 'flex') return;
+    setNotesFocus(false);
 });

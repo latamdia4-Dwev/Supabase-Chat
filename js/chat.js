@@ -995,6 +995,10 @@ window.addEventListener('pagehide', flushDraftOnClose);
 // ── BARRA LATERAL (solo visible en Pantalla completa, ver styles.css) ────
 // Accesos a Notas / Mensajes privados y la lista de secciones del chat: un
 // clic lleva al separador. Se actualiza sola cuando cambian los mensajes.
+// 🗨️ vuelve al chat general cerrando Notas / Privados / Música / Juegos de un clic
+const chatHomeBtn = document.getElementById('chatHomeBtn');
+if (chatHomeBtn) chatHomeBtn.addEventListener('click', () => closeOtherPanels('chat'));
+
 const chatSidebar = document.getElementById('chatSidebar');
 if (chatSidebar && messagesContainer) {
     const nav = document.createElement('div');

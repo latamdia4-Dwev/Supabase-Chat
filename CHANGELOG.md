@@ -8,6 +8,12 @@ al más antiguo. Formato libre, en español, pensado para que cualquiera
 
 > Recomendado: ejecutar **una vez** `sql/separator_delete.sql` en Supabase y agregar `cloudflare-worker/chunked-upload.js` al Worker de R2 (instrucciones dentro del archivo). Sin eso todo sigue funcionando: el separador se oculta en vez de borrarse y los videos se suben en una sola petición.
 
+### 🧭 Navegación, notas y reproductor (segunda entrega)
+- 🗨️ en el header vuelve al chat general de un clic, cerrando Notas, Privados, Música y Juegos. Abrir Privados o Notas también cierra la otra vista (antes quedaban encimadas).
+- Notas: **⤢ Enfoque** muestra solo la nota a pantalla completa. La lista de notas y las barras superiores aparecen al pasar el cursor por el borde izquierdo o superior; Esc o ⤡ salen del modo.
+- 📌 en el header auto-oculta la barra superior: reaparece al pasar el cursor por el borde de arriba de la ventana.
+- Reproductor: Aleatorio y Repetir tienen estado claro (fondo de acento, punto debajo, "1" en repetir una pista) y tooltips con su estado.
+
 ### 🖥️ Pantalla completa (vista tipo WhatsApp Web)
 - Nueva opción **Pantalla completa** en el selector del header: el chat ocupa el 100% del ancho y alto, sin márgenes. La preferencia se guarda en `localStorage` (`chatWidthMode`).
 - El selector de ancho no tenía código que lo aplicara: ahora `applyChatWidthMode()` en `ui.js` maneja Compacto / Cómodo / Amplio / Pantalla completa.

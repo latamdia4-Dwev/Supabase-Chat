@@ -361,13 +361,19 @@ let isShuffle = false;
 let repeatMode = 'off';
 
 function updateShuffleRepeatUI() {
-    if (shuffleBtn) shuffleBtn.classList.toggle('active', isShuffle);
+    if (shuffleBtn) {
+        shuffleBtn.classList.toggle('active', isShuffle);
+        shuffleBtn.setAttribute('aria-pressed', String(isShuffle));
+        shuffleBtn.title = `Aleatorio: ${isShuffle ? 'Activado' : 'Desactivado'}`;
+    }
     if (repeatBtn) {
         repeatBtn.classList.toggle('active', repeatMode !== 'off');
+        repeatBtn.setAttribute('aria-pressed', String(repeatMode !== 'off'));
+        repeatBtn.dataset.mode = repeatMode; // CSS: "1" sobre el icono en modo una pista
         repeatBtn.textContent = repeatMode === 'one' ? '🔂' : '🔁';
-        repeatBtn.title = repeatMode === 'off' ? 'Repetir (desactivado)'
-            : repeatMode === 'all' ? 'Repetir toda la lista'
-            : 'Repetir esta pista';
+        repeatBtn.title = repeatMode === 'off' ? 'Repetir: No'
+            : repeatMode === 'all' ? 'Repetir: Lista'
+            : 'Repetir: Una pista';
     }
 }
 
