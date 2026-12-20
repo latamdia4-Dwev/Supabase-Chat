@@ -7,6 +7,16 @@
 
 const WHATS_NEW_SECTIONS = [
     {
+        title: '✨ Nuevo en la v2.7.0',
+        items: [
+            'Vista "Pantalla completa" en el selector de arriba: el chat ocupa toda la ventana, con una barra a la izquierda para saltar a las secciones del chat; en Notas y Mensajes privados ves la lista y lo abierto a la vez.',
+            'Al abrir un chat o una conversación, la vista queda en el último mensaje (aunque las fotos tarden en cargar).',
+            'Los separadores del chat se pueden eliminar con su ×, sin borrar ningún mensaje.',
+            'Notas: cada nota nueva empieza con un separador listo; "Agregar separador" crea un bloque vacío sin mover tu texto; puedes pegar o arrastrar fotos y videos, y filtrar la lista por carpeta, multimedia y fecha.',
+            'Los videos se suben en partes pequeñas, para que pasen en redes que bloquean archivos grandes, sin perder calidad.',
+        ],
+    },
+    {
         title: '💬 Chatear',
         items: [
             'Manda mensajes de texto normales, con emojis 😀, stickers 🧩 o GIFs 🎞️.',
@@ -134,20 +144,24 @@ document.addEventListener('keydown', (e) => {
 function positionWhatsNewBtn() {
     if (!whatsNewToggleBtn || !chatContainer) return;
 
+    const btn = whatsNewToggleBtn.style;
     const containerRect = chatContainer.getBoundingClientRect();
     const headerEl = chatContainer.querySelector('.chat-header');
     const headerRect = headerEl ? headerEl.getBoundingClientRect() : containerRect;
     const btnSize = 40;
     const gap = 10;
     const verticalCenter = headerRect.top + (headerRect.height / 2) - (btnSize / 2);
+    btn.right = btn.bottom = '';
 
-    if (containerRect.left > btnSize + gap + 8) {
-        whatsNewToggleBtn.style.left = (containerRect.left - btnSize - gap) + 'px';
-        whatsNewToggleBtn.style.top = Math.max(8, verticalCenter) + 'px';
+    if (chatContainer.classList.contains('chat-fullscreen')) {
+        // Pantalla completa: la esquina inferior izquierda queda libre sobre la barra lateral
+        btn.left = '8px'; btn.top = ''; btn.bottom = '8px';
+    } else if (containerRect.left > btnSize + gap + 8) {
+        btn.left = (containerRect.left - btnSize - gap) + 'px';
+        btn.top = Math.max(8, verticalCenter) + 'px';
     } else {
-        // Pantalla angosta, sin espacio a los costados de la caja.
-        whatsNewToggleBtn.style.left = '8px';
-        whatsNewToggleBtn.style.top = '62px';
+        // Pantalla angosta: el header ocupa dos filas, así que va abajo a la derecha, sobre los mensajes
+        btn.left = '8px'; btn.top = ''; btn.bottom = '120px';
     }
 }
 

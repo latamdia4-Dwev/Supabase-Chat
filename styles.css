@@ -1012,10 +1012,18 @@ html.brightness-dimmed {
    derecho de la ventana — chocando con este control, que es fixed al
    viewport. Se baja debajo del header y se compacta (sin el slider,
    solo el botón) para dejar de taparlos. */
+/* Ventana angosta: el header ocupa dos filas, así que los controles flotantes
+   van justo encima de la barra de escribir, en la esquina inferior derecha. */
+@media (max-width: 767px) {
+    .floating-dim-controls {
+        top: auto;
+        bottom: 120px;
+        right: 8px;
+    }
+}
+
 @media (max-width: 480px) {
     .floating-dim-controls {
-        top: 62px;
-        right: 8px;
         padding: 3px;
     }
 
@@ -3134,4 +3142,217 @@ html.brightness-dimmed {
 
 .section-separator .sep-rename {
     color: inherit;
+}
+
+/* ================================================================
+   v2.7.0 — PANTALLA COMPLETA, PANEL LATERAL SIN DESBORDE, NOTAS
+   ================================================================ */
+
+/* Nunca barra de desplazamiento horizontal en la página */
+body {
+    overflow-x: hidden;
+}
+
+/* ── Pantalla completa: todo el ancho y alto de la ventana ── */
+body.chat-fullscreen-body {
+    padding: 0;
+}
+
+.chat-container.chat-fullscreen {
+    --chat-max-width: 100%;
+    --sidebar-w: 280px;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+}
+
+.chat-sidebar {
+    display: none;
+}
+
+.chat-container.locked .chat-sidebar {
+    display: none !important;
+}
+
+@media (min-width: 768px) {
+    /* Deja libre el hueco del control de brillo (esquina superior derecha) */
+    .chat-container.chat-fullscreen .chat-header {
+        padding-right: 160px;
+    }
+
+    /* Barra lateral izquierda fija + chat a la derecha (estilo WhatsApp Web) */
+    .chat-container.chat-fullscreen .chat-sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        position: absolute;
+        left: 0;
+        top: var(--panel-top, 0px);
+        bottom: 0;
+        width: var(--sidebar-w);
+        box-sizing: border-box;
+        padding: 10px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        background: var(--bg-form);
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+        z-index: 5;
+    }
+
+    .chat-container.chat-fullscreen > .load-more-bar,
+    .chat-container.chat-fullscreen > .sec-filter-bar,
+    .chat-container.chat-fullscreen > .chat-messages,
+    .chat-container.chat-fullscreen > .preview-container,
+    .chat-container.chat-fullscreen > .media-panel,
+    .chat-container.chat-fullscreen > .chat-form {
+        margin-left: var(--sidebar-w);
+        width: auto;
+        min-width: 0;
+    }
+
+    /* Música en Pantalla completa: panel dentro del chat, a la derecha; el chat se angosta */
+    .chat-container.chat-fullscreen.music-sidebar-open .music-panel.open {
+        left: auto;
+        right: 0;
+        top: var(--panel-top, 0px);
+        height: calc(100% - var(--panel-top, 0px));
+        width: 420px;
+        max-width: 45%;
+        border-radius: 0;
+        border-width: 0 0 0 1px;
+        box-shadow: none;
+    }
+
+    .chat-container.chat-fullscreen.music-sidebar-open > .load-more-bar,
+    .chat-container.chat-fullscreen.music-sidebar-open > .sec-filter-bar,
+    .chat-container.chat-fullscreen.music-sidebar-open > .chat-messages,
+    .chat-container.chat-fullscreen.music-sidebar-open > .preview-container,
+    .chat-container.chat-fullscreen.music-sidebar-open > .media-panel,
+    .chat-container.chat-fullscreen.music-sidebar-open > .chat-form {
+        margin-right: min(420px, 45%);
+    }
+
+    /* Notas y mensajes privados: lista a la izquierda y la nota/conversación a la derecha */
+    .chat-container.chat-fullscreen .notes-body,
+    .chat-container.chat-fullscreen .dm-body {
+        flex-direction: row;
+    }
+
+    .chat-container.chat-fullscreen .notes-panel .notes-list-view,
+    .chat-container.chat-fullscreen .dm-panel .dm-list-view {
+        display: flex !important;
+    }
+
+    .chat-container.chat-fullscreen .notes-panel.note-open .notes-list-view,
+    .chat-container.chat-fullscreen .dm-panel.conv-open .dm-list-view {
+        flex: 0 0 340px;
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+}
+
+.chat-sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.chat-sidebar button {
+    background: var(--bg-input);
+    color: var(--text-input);
+    border: 1px solid #333;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 0.85em;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chat-sidebar button:hover {
+    border-color: var(--accent);
+}
+
+.chat-sidebar-heading {
+    margin-top: 8px;
+    font-size: 0.8em;
+    font-weight: bold;
+    color: var(--accent);
+}
+
+.chat-sidebar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.chat-sidebar-empty {
+    font-size: 0.78em;
+    color: #888;
+}
+
+/* Contenedores de lista + detalle (notas y mensajes privados) */
+.notes-body,
+.dm-body {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.notes-list-view,
+.notes-editor-view,
+.dm-list-view,
+.dm-chat-view {
+    min-width: 0;
+}
+
+/* ── Notas: filtros de la lista ── */
+.notes-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.notes-select {
+    background: var(--bg-input);
+    color: var(--text-input);
+    border: 1px solid #333;
+    border-radius: 10px;
+    padding: 5px 8px;
+    font-size: 0.8em;
+    max-width: 100%;
+    cursor: pointer;
+    outline: none;
+}
+
+.note-card-active {
+    outline: 2px solid var(--accent);
+}
+
+/* ── Notas: vista previa de medios en modo edición y arrastrar/soltar ── */
+.note-seg-media {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.note-seg-media img,
+.note-seg-media video {
+    max-height: 160px;
+    max-width: 100%;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.notes-editor-view.notes-drop-active {
+    outline: 2px dashed var(--accent);
+    outline-offset: -6px;
 }
