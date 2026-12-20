@@ -34,17 +34,27 @@ document.addEventListener('paste', async (event) => {
     let handledLegacy = false;
     let sawFileItemButEmpty = false;
 
-    for (let i = 0; i < items.length; i++) {
-        if (items[i].kind === 'file') {
-            const file = items[i].getAsFile();
-            if (file && file.size > 0 && (file.type.startsWith('image/') || file.type.startsWith('video/'))) {
-                queueFileForActiveTarget(file);
-                handledLegacy = true;
-            } else if (file) {
-                sawFileItemButEmpty = true;
-            }
-        }
+    // .files trae TODOS los archivos copiados en el Explorador (items a veces solo el primero)
+    let pastedFiles = Array.from(clipboardData.files || []);
+    if (!pastedFiles.length) {
+        pastedFiles = Array.from(items).filter(it => it.kind === 'file').map(it => it.getAsFile()).filter(Boolean);
     }
+    const mediaFiles = [];
+    pastedFiles.forEach(raw => {
+        const file = asMediaFile(raw);
+        if (file) {
+            mediaFiles.push(file);
+            handledLegacy = true;
+        } else if (!raw.size) {
+            sawFileItemButEmpty = true;
+        } else {
+            alert(`"${raw.name}" no es una imagen ni un video que se pueda pegar.`);
+            handledLegacy = true; // que no se pegue el nombre como texto
+        }
+    });
+    // A una nota van todos juntos (una sola fila de subida con "1/3, 2/3…")
+    if (mediaFiles.length && typeof isNotesEditorOpen === 'function' && isNotesEditorOpen()) attachFilesToNote(mediaFiles);
+    else mediaFiles.forEach(queueFileForActiveTarget);
 
     // Archivo binario: que no se pegue además como texto
     if (handledLegacy) { event.preventDefault(); return; }

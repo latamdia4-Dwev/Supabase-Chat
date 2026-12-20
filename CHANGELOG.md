@@ -8,6 +8,13 @@ al más antiguo. Formato libre, en español, pensado para que cualquiera
 
 > Recomendado: ejecutar **una vez** `sql/separator_delete.sql` en Supabase y agregar `cloudflare-worker/chunked-upload.js` al Worker de R2 (instrucciones dentro del archivo). Sin eso todo sigue funcionando: el separador se oculta en vez de borrarse y los videos se suben en una sola petición.
 
+### 🎬 Pegar videos en notas
+- Ctrl+V de videos copiados en el Explorador ya funciona: Windows no le da tipo a `.mkv`/`.mov`/`.avi`, así que ahora se deduce por la extensión (`asMediaFile()` en `msg-utils.js`). Se leen todos los archivos pegados (`clipboardData.files`), no solo el primero.
+- Las subidas a una nota van en fila: varias pegadas seguidas se insertan en orden y el progreso muestra `Subiendo nombre (2/3)… 45%`. En modo Enfoque la barra queda visible mientras sube.
+- Si un archivo falla, los demás siguen y al final se avisa cuáles fallaron. Si cambias de nota durante la subida, el medio va a la nota original. Cerrar la pestaña con subidas a medias pide confirmación.
+- Videos que el navegador no reproduce muestran un enlace para abrir o descargar.
+- Especificación: `docs/especificacion-pegado-videos-notas-v2.md` (la original en `docs/especificacion_pegado_videos_notas.md`).
+
 ### 🧭 Navegación, notas y reproductor (segunda entrega)
 - 🗨️ en el header vuelve al chat general de un clic, cerrando Notas, Privados, Música y Juegos. Abrir Privados o Notas también cierra la otra vista (antes quedaban encimadas).
 - Notas: **⤢ Enfoque** muestra solo la nota a pantalla completa. La lista de notas y las barras superiores aparecen al pasar el cursor por el borde izquierdo o superior; Esc o ⤡ salen del modo.

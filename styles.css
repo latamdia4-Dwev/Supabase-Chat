@@ -3609,3 +3609,14 @@ body.chat-fullscreen-body {
         display: none;
     }
 }
+
+/* Notas: con una subida en curso la barra (y su progreso) sigue visible en modo Enfoque */
+.notes-panel.notes-focus.notes-uploading .notes-chrome {
+    transform: none;
+}
+
+.note-video-fallback {
+    display: inline-block;
+    margin-top: 6px;
+    color: var(--accent);
+}

@@ -598,6 +598,14 @@ function appendNoteMedia(container, kind, url) {
     if (kind === 'video') {
         const v = document.createElement('video');
         v.src = url; v.controls = true; v.preload = 'metadata';
+        // Formatos que el navegador no reproduce (p. ej. .mkv/.avi): enlace para descargar
+        v.addEventListener('error', () => {
+            const a = document.createElement('a');
+            a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            a.className = 'note-video-fallback';
+            a.textContent = '🎬 Este navegador no reproduce este video: abrir o descargar';
+            v.replaceWith(a);
+        }, { once: true });
         container.appendChild(v);
     } else {
         const img = document.createElement('img');
@@ -725,31 +733,66 @@ function isNotesEditorOpen() {
     return isNotesPanelOpen() && !!currentNote;
 }
 
-async function attachFilesToNote(files) {
+// Las subidas van en fila: varias pegadas seguidas no se pisan el progreso ni el orden
+let noteUploadQueue = Promise.resolve();
+let noteUploadsPending = 0;
+function attachFilesToNote(files) {
     if (!currentNote || !files || files.length === 0) return;
+    const note = currentNote;
+    const list = Array.from(files);
+    noteUploadsPending++;
+    notesPanel.classList.add('notes-uploading');
+    noteUploadQueue = noteUploadQueue
+        .then(() => uploadFilesIntoNote(note, list))
+        .catch(err => console.error(err))
+        .finally(() => {
+            if (--noteUploadsPending === 0) notesPanel.classList.remove('notes-uploading');
+        });
+    return noteUploadQueue;
+}
+
+async function uploadFilesIntoNote(note, files) {
     const tokens = [];
-    try {
-        for (let i = 0; i < files.length; i++) {
-            const file = files[i];
-            if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
-                alert(`"${file.name}" no es imagen ni video.`);
-                continue;
-            }
-            const label = `Subiendo ${i + 1}/${files.length}`;
-            notesUi.status.textContent = `${label}…`;
-            // Videos: por fragmentos de 1 MB (ver uploadMediaFile en media-api.js)
+    const failed = [];
+    for (let i = 0; i < files.length; i++) {
+        const file = asMediaFile(files[i]);
+        if (!file) { failed.push(`"${files[i].name}": no es imagen ni video`); continue; }
+        const label = `Subiendo ${file.name} (${i + 1}/${files.length})`;
+        notesUi.status.textContent = `${label}…`;
+        try {
+            // Videos: por fragmentos de 1 MB con reintentos (ver uploadMediaFile en media-api.js)
             const uploaded = await uploadMediaFile('chat', file, p => {
                 notesUi.status.textContent = `${label}… ${Math.round(p * 100)}%`;
             });
             tokens.push(`[[${file.type.startsWith('video/') ? 'video' : 'imagen'}:${uploaded.url}]]`);
+        } catch (err) {
+            console.error(err);
+            failed.push(`"${file.name}": ${err && err.message ? err.message : err}`);
         }
-    } catch (err) {
-        console.error(err);
-        alert('No se pudo subir el archivo: ' + (err && err.message ? err.message : err));
     }
     notesUi.status.textContent = '';
-    insertMediaTokensInNote(tokens);
+    if (tokens.length) {
+        if (currentNote === note) {
+            insertMediaTokensInNote(tokens);
+        } else {
+            // Se cambió de nota durante la subida: va al final de la nota original
+            // Se lee el cuerpo guardado para no pisar cambios hechos mientras tanto
+            const { data } = await supabaseClient.from('notes').select('body').eq('id', note.id).single();
+            const base = data && typeof data.body === 'string' ? data.body : (note.body || '');
+            note.body = (base ? base.replace(/\n*$/, '\n') : '') + tokens.join('\n') + '\n';
+            const { error } = await supabaseClient.from('notes')
+                .update({ body: note.body, updated_at: new Date().toISOString() }).eq('id', note.id);
+            if (error) failed.push('No se pudo guardar en la nota original: ' + error.message);
+            else noteToast(`Medios agregados a "${noteDisplayTitle(note)}"`, 'ok');
+        }
+    }
+    if (failed.length) alert('No se pudieron subir:\n' + failed.join('\n'));
 }
+
+// Avisa antes de cerrar la pestaña con subidas a medias
+window.addEventListener('beforeunload', (e) => {
+    if (noteUploadsPending > 0) { e.preventDefault(); e.returnValue = ''; }
+});
 
 function markNoteDirty() {
     noteDirty = true;

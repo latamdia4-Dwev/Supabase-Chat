@@ -108,6 +108,22 @@ function scrollToLatest(container) {
     requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
 }
 
+// Windows no siempre da tipo MIME a lo pegado desde el Explorador (.mkv, .mov…):
+// se deduce por la extensión. Devuelve el File con tipo image/ o video/, o null.
+const MEDIA_EXT_TYPES = {
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+    avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', heic: 'image/heic',
+    mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime',
+    mkv: 'video/x-matroska', avi: 'video/x-msvideo', '3gp': 'video/3gpp', wmv: 'video/x-ms-wmv'
+};
+function asMediaFile(file) {
+    if (!file || !file.size) return null;
+    if (/^(image|video)\//.test(file.type)) return file;
+    const ext = (file.name || '').split('.').pop().toLowerCase();
+    const type = MEDIA_EXT_TYPES[ext];
+    return type ? new File([file], file.name, { type, lastModified: file.lastModified }) : null;
+}
+
 function isMediaFile(file) {
     return !!file.type && (file.type.startsWith('image/') || file.type.startsWith('video/'));
 }
