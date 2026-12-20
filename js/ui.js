@@ -297,8 +297,20 @@ function isMusicSidebarLayout() {
     return window.innerWidth >= 960 && window.innerHeight > 700;
 }
 
+// El panel lateral de música solo va al costado si cabe entero dentro de la
+// ventana; si no, se abre encima del chat (antes empujaba la página y salía
+// una barra de desplazamiento horizontal). En Pantalla completa va dentro
+// del chat, a la derecha, y el chat se angosta para dejarle lugar.
+const MUSIC_SIDEBAR_WIDTH = 420;
+function canUseMusicSidebar() {
+    if (!chatContainer || !isMusicSidebarLayout()) return false;
+    if (chatContainer.classList.contains('chat-fullscreen')) return true;
+    const rect = chatContainer.getBoundingClientRect();
+    return rect.right + 12 + MUSIC_SIDEBAR_WIDTH <= document.documentElement.clientWidth;
+}
+
 function closeOtherPanels(except) {
-    const sidebar = isMusicSidebarLayout();
+    const sidebar = canUseMusicSidebar();
     if (except === 'music' && sidebar) return; // el panel lateral convive con los demás
 
     if (except !== 'dm' && dmPanel && dmPanel.style.display !== 'none' &&
@@ -332,3 +344,27 @@ if (chatContainer) {
             .forEach(el => { if (el) panelTopObserver.observe(el); });
     }
 }
+
+// ── MODO DE VISTA: Compacto / Cómodo / Amplio / Pantalla completa ───────
+// Pantalla completa ocupa toda la ventana (100vw × 100vh) con distribución
+// tipo WhatsApp Web: lista a la izquierda y lectura a la derecha (secciones
+// del chat, notas y mensajes privados). Se guarda en localStorage.
+const CHAT_WIDTH_MODES = ['compact', 'comfortable', 'wide', 'fullscreen'];
+const CHAT_WIDTH_KEY = 'chatWidthMode';
+const chatWidthSelect = document.getElementById('chatWidthSelect');
+
+function applyChatWidthMode(mode) {
+    if (!CHAT_WIDTH_MODES.includes(mode)) mode = 'comfortable';
+    if (!chatContainer) return;
+    CHAT_WIDTH_MODES.forEach(m => chatContainer.classList.toggle(`chat-${m}`, m === mode));
+    document.body.classList.toggle('chat-fullscreen-body', mode === 'fullscreen');
+    if (chatWidthSelect) chatWidthSelect.value = mode;
+    try { localStorage.setItem(CHAT_WIDTH_KEY, mode); } catch (err) { /* sin localStorage */ }
+    // Los botones flotantes, docks laterales y el panel de música se recolocan con 'resize'
+    window.dispatchEvent(new Event('resize'));
+}
+
+let savedChatWidthMode = null;
+try { savedChatWidthMode = localStorage.getItem(CHAT_WIDTH_KEY); } catch (err) { /* sin localStorage */ }
+applyChatWidthMode(savedChatWidthMode || 'comfortable');
+if (chatWidthSelect) chatWidthSelect.addEventListener('change', () => applyChatWidthMode(chatWidthSelect.value));

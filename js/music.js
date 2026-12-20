@@ -2051,7 +2051,8 @@ function closeMusicPanel() {
 
 function syncSidebarModeOnResize() {
     if (chatContainer && musicPanel && musicPanel.classList.contains('open')) {
-        chatContainer.classList.toggle('music-sidebar-open', window.innerWidth >= 960);
+        // Solo al costado si cabe sin desbordar la ventana (ver canUseMusicSidebar en ui.js)
+        chatContainer.classList.toggle('music-sidebar-open', canUseMusicSidebar());
     }
     repositionMusicPanel();
 }

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Supabase Chat Pro</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="styles.css?v=20261203">
+    <link rel="stylesheet" href="styles.css?v=20261220">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 
@@ -20,6 +20,7 @@
                     <option value="compact">Compacto</option>
                     <option value="comfortable">Cómodo</option>
                     <option value="wide">Amplio</option>
+                    <option value="fullscreen">Pantalla completa</option>
                 </select>
                 <button id="adminResetPwBtn" title="Resetear contraseña de otro usuario" class="super-admin-only" style="display:none;">🔑👤</button>
                 <button id="optionsToggle" title="Opciones">⚙️</button>
@@ -105,6 +106,10 @@
         <!-- BARRA PARA CARGAR MENSAJES ANTERIORES (visible cuando hay más historial disponible) -->
         <button class="load-more-bar" id="loadMoreBar" style="display: none;">Cargar mensajes anteriores ↑</button>
 
+        <!-- BARRA LATERAL (solo en Pantalla completa): secciones del chat y accesos
+             a Notas / Mensajes privados. La arma js/chat.js -->
+        <aside class="chat-sidebar" id="chatSidebar"></aside>
+
         <div class="chat-messages" id="chatMessages"></div>
         <div class="preview-container" id="previewContainer" style="display: none;"></div>
 
@@ -141,6 +146,7 @@
                 <button id="dmCloseBtn" class="dm-close-btn">✕</button>
             </div>
 
+            <div class="dm-body">
             <!-- Vista: buscador de usuarios + lista de conversaciones existentes -->
             <div class="dm-list-view" id="dmListView">
                 <div class="dm-search-row">
@@ -164,6 +170,7 @@
                     <textarea id="dmMsgInput" placeholder="Escribe un mensaje..." rows="1"></textarea>
                     <button id="dmSendBtn" type="button">Enviar</button>
                 </form>
+            </div>
             </div>
         </div>
 
@@ -261,22 +268,22 @@
         </div>
     </div>
 
-    <script src="js/passwords.js?v=20260722"></script>
-    <script src="js/games.js?v=20261111"></script>
-    <script src="js/config.js?v=20261203"></script>
-    <script src="js/media-api.js?v=20261105"></script>
-    <script src="js/auth.js?v=20260722"></script>
-    <script src="js/lock.js?v=20261111"></script>
-    <script src="js/ui.js?v=20261203"></script>
-    <script src="js/options.js?v=20261203"></script>
-    <script src="js/music.js?v=20261203"></script>
-    <script src="js/msg-utils.js?v=20261111"></script>
-    <script src="js/sections.js?v=20261203"></script>
-    <script src="js/chat.js?v=20261203"></script>
-    <script src="js/dm.js?v=20261203"></script>
-    <script src="js/notes.js?v=20261203"></script>
-    <script src="js/media-picker.js?v=20260722"></script>
-    <script src="js/whatsnew.js?v=20261203"></script>
+    <script src="js/passwords.js?v=20261220"></script>
+    <script src="js/games.js?v=20261220"></script>
+    <script src="js/config.js?v=20261220"></script>
+    <script src="js/media-api.js?v=20261220"></script>
+    <script src="js/auth.js?v=20261220"></script>
+    <script src="js/lock.js?v=20261220"></script>
+    <script src="js/ui.js?v=20261220"></script>
+    <script src="js/options.js?v=20261220"></script>
+    <script src="js/music.js?v=20261220"></script>
+    <script src="js/msg-utils.js?v=20261220"></script>
+    <script src="js/sections.js?v=20261220"></script>
+    <script src="js/chat.js?v=20261220"></script>
+    <script src="js/dm.js?v=20261220"></script>
+    <script src="js/notes.js?v=20261220"></script>
+    <script src="js/media-picker.js?v=20261220"></script>
+    <script src="js/whatsnew.js?v=20261220"></script>
 </body>
 
 </html>
