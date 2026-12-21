@@ -8,6 +8,13 @@ al más antiguo. Formato libre, en español, pensado para que cualquiera
 
 > Recomendado: ejecutar **una vez** `sql/separator_delete.sql` en Supabase y agregar `cloudflare-worker/chunked-upload.js` al Worker de R2 (instrucciones dentro del archivo). Sin eso todo sigue funcionando: el separador se oculta en vez de borrarse y los videos se suben en una sola petición.
 
+### 📒 Notas: copiar, búsqueda marcada y tamaño de medios
+- Cada separador tiene 📋 (copia solo lo que está dentro de la sección) y 📋+ (copia la sección con su línea de separador). 📋 Copiar nota copia la nota completa con sus separadores.
+- Las notas viejas sin separador reciben uno al inicio al abrirlas (el texto no cambia).
+- Las búsquedas (chat, notas y lista de notas) resaltan en amarillo el texto encontrado. En el cuadro de edición de una nota no se puede resaltar; usa la vista de lectura.
+- Selector de tamaño de imágenes y videos en las notas: pequeño, mediano o grande (se guarda en el navegador).
+- Videos por fragmentos: los datos de cada fragmento van en la URL (`/upload/chunk?kind=&id=&i=&n=&type=`) en vez de cabeceras nuevas, para evitar el preflight de CORS que algunas redes bloquean. **Hay que actualizar la ruta en el Worker** (ver `cloudflare-worker/chunked-upload.js`).
+
 ### 🎬 Pegar videos en notas
 - Ctrl+V de videos copiados en el Explorador ya funciona: Windows no le da tipo a `.mkv`/`.mov`/`.avi`, así que ahora se deduce por la extensión (`asMediaFile()` en `msg-utils.js`). Se leen todos los archivos pegados (`clipboardData.files`), no solo el primero.
 - Las subidas a una nota van en fila: varias pegadas seguidas se insertan en orden y el progreso muestra `Subiendo nombre (2/3)… 45%`. En modo Enfoque la barra queda visible mientras sube.

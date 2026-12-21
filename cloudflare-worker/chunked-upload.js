@@ -1,8 +1,9 @@
 // cloudflare-worker/chunked-upload.js
 // Ruta POST /upload/chunk para el Worker de R2 (el que vive en MEDIA_API_URL).
 // El cliente (js/media-api.js → uploadToR2Chunked) manda el video partido en
-// bloques de 1 MB, uno por petición, con estas cabeceras:
-//   X-File-Id, X-Chunk-Index, X-Total-Chunks, X-File-Type, X-File-Name, X-Upload-Kind
+// bloques de 1 MB, uno por petición. Los datos van en la URL (sin cabeceras
+// nuevas, para no disparar preflight CORS):
+//   ?kind=chat&id=<uploadId>&i=<índice>&n=<total>&type=<mime>   y cabecera X-File-Name
 // Cada bloque se guarda tal cual en R2 bajo tmp-chunks/; al llegar el último se
 // juntan EN ORDEN en un solo objeto (bytes idénticos, sin recomprimir) y se
 // borran los temporales. Responde lo mismo que /upload/chat: { key, url }.
@@ -18,16 +19,16 @@
 //      nombre real del binding de R2.
 //   3. Recomendado: regla de ciclo de vida en el bucket que borre "tmp-chunks/"
 //      después de 1 día (subidas abandonadas a medias).
-//   4. CORS: permite las cabeceras X-File-Id, X-Chunk-Index, X-Total-Chunks,
-//      X-File-Type, X-File-Name y X-Upload-Kind en la respuesta a OPTIONS.
+//   4. CORS: no hace falta añadir cabeceras; solo Authorization, Content-Type y X-File-Name (ya usadas por /upload/chat).
 
 const MAX_CHUNK_BYTES = 2 * 1024 * 1024 + 1024;
 
 async function handleChunkUpload(request, env, { userId, buildKey, publicUrl, maxBytes, json }) {
-    const fileId = request.headers.get('X-File-Id') || '';
-    const index = parseInt(request.headers.get('X-Chunk-Index'), 10);
-    const total = parseInt(request.headers.get('X-Total-Chunks'), 10);
-    const fileType = request.headers.get('X-File-Type') || 'application/octet-stream';
+    const q = new URL(request.url).searchParams;
+    const fileId = q.get('id') || '';
+    const index = parseInt(q.get('i'), 10);
+    const total = parseInt(q.get('n'), 10);
+    const fileType = q.get('type') || 'application/octet-stream';
     const fileName = decodeURIComponent(request.headers.get('X-File-Name') || 'archivo');
 
     if (!/^[A-Za-z0-9-]{8,64}$/.test(fileId)) return json({ error: 'X-File-Id inválido' }, 400);

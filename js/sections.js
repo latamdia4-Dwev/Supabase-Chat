@@ -185,6 +185,43 @@ function openSeparatorPrompt(anchorBtn, onConfirm) {
     input.focus();
 }
 
+// ── RESALTADO DE BÚSQUEDA (texto en amarillo) ───────────────────────────
+// Recorre solo los nodos de texto visibles; los cuadros de texto (edición) no se pueden resaltar.
+function clearSearchHighlights(root) {
+    const marks = root.querySelectorAll('mark.sec-hl');
+    if (!marks.length) return;
+    marks.forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
+    root.normalize();
+}
+
+function highlightSearchMatches(root, term) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode: (n) => (n.parentElement && n.parentElement.closest('textarea, input, script, style, mark.sec-hl'))
+            ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+    });
+    const found = [];
+    while (walker.nextNode()) found.push(walker.currentNode);
+    found.forEach(node => {
+        const text = node.nodeValue;
+        const low = text.toLowerCase();
+        let idx = low.indexOf(term);
+        if (idx < 0) return;
+        const frag = document.createDocumentFragment();
+        let last = 0;
+        while (idx >= 0) {
+            frag.append(text.slice(last, idx));
+            const mark = document.createElement('mark');
+            mark.className = 'sec-hl';
+            mark.textContent = text.slice(idx, idx + term.length);
+            frag.append(mark);
+            last = idx + term.length;
+            idx = low.indexOf(term, last);
+        }
+        frag.append(text.slice(last));
+        node.replaceWith(frag);
+    });
+}
+
 // ── BARRA DE FILTROS + CONTROLADOR ──────────────────────────────────────
 // 'container' es el elemento cuyos hijos con data-sec-kind (item|separator)
 // se filtran. Las secciones se calculan por orden en el DOM, así que funciona
@@ -282,6 +319,7 @@ function createSectionController(container) {
 
     function apply() {
         const nodes = Array.from(container.children).filter(el => el.dataset && el.dataset.secKind);
+        clearSearchHighlights(container);
 
         // 1) Asigna a cada elemento su sección (los separadores abren una nueva)
         let idx = 0, untitled = 0, hasPre = false;
@@ -337,6 +375,10 @@ function createSectionController(container) {
             el.classList.toggle('sec-hidden', !visible);
             const toggle = el.querySelector('.sep-toggle');
             if (toggle) toggle.textContent = state.collapsed.has(el.dataset.secId) ? '▶' : '▼';
+        });
+
+        if (term) nodes.forEach(el => {
+            if (el.dataset.secKind === 'item' && !el.classList.contains('sec-hidden')) highlightSearchMatches(el, term);
         });
 
         countEl.textContent = filtering ? `${shown} de ${total}` : '';
