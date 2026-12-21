@@ -11,6 +11,7 @@ al más antiguo. Formato libre, en español, pensado para que cualquiera
 - Notas: también reciben separador al inicio las notas que tenían texto antes del primer separador (antes solo las que no tenían ninguno).
 - Música: la lista se recarga sola cuando se agrega, cambia o borra una canción en la base de datos (si el panel está abierto y no estás seleccionando ni en la papelera), y al reabrir el panel. La canción que suena conserva su lugar para "siguiente".
 - `index.html`: versión de los scripts a `?v=20261221` para que el navegador no use los archivos viejos en caché.
+- Por defecto: vista Pantalla completa y notas ordenadas por última modificación.
 
 ## 2026-12-20 — v2.7.0
 
