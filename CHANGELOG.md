@@ -4,6 +4,14 @@ Todos los cambios notables del proyecto se registran aquí, del más reciente
 al más antiguo. Formato libre, en español, pensado para que cualquiera
 (no solo quien programó) entienda qué cambió y por qué.
 
+## 2026-12-21 — v2.7.0 (correcciones)
+
+> Para que la música se actualice sola, ejecutar **una vez** en Supabase: `alter publication supabase_realtime add table public.music_tracks;`
+
+- Notas: también reciben separador al inicio las notas que tenían texto antes del primer separador (antes solo las que no tenían ninguno).
+- Música: la lista se recarga sola cuando se agrega, cambia o borra una canción en la base de datos (si el panel está abierto y no estás seleccionando ni en la papelera), y al reabrir el panel. La canción que suena conserva su lugar para "siguiente".
+- `index.html`: versión de los scripts a `?v=20261221` para que el navegador no use los archivos viejos en caché.
+
 ## 2026-12-20 — v2.7.0
 
 > Recomendado: ejecutar **una vez** `sql/separator_delete.sql` en Supabase y agregar `cloudflare-worker/chunked-upload.js` al Worker de R2 (instrucciones dentro del archivo). Sin eso todo sigue funcionando: el separador se oculta en vez de borrarse y los videos se suben en una sola petición.

@@ -1113,6 +1113,9 @@ function renderTracksGrouped(tracks) {
         return;
     }
     currentResultsList = tracks;
+    // Tras recargar (p. ej. llegó una canción nueva) el índice de la que suena puede cambiar
+    const playingIdx = tracks.findIndex(t => t.file_name === currentPlayingKey);
+    if (playingIdx >= 0) currentResultIndex = playingIdx;
 
     const groups = new Map();
     tracks.forEach(t => {
@@ -2024,6 +2027,8 @@ function openMusicPanel() {
         // salió sin conexión) — reintenta en la pestaña donde estaba en vez
         // de quedarse con la lista vacía/el error viejo en pantalla.
         setMusicMode(currentMusicMode);
+    } else {
+        reloadTracksIfIdle(); // al reabrir, trae canciones agregadas mientras estaba cerrado
     }
     if (typeof hideDimControls === 'function') hideDimControls('hidden-by-music');
 }
@@ -2037,6 +2042,22 @@ window.addEventListener('online', () => {
         setMusicMode(currentMusicMode);
     }
 });
+// Canciones nuevas/cambiadas en la BD (subidas desde otro dispositivo o a mano):
+// recarga la lista actual sola. Requiere music_tracks en la publicación supabase_realtime.
+function reloadTracksIfIdle() {
+    if (!musicPanel || !musicPanel.classList.contains('open')) return;
+    if (selectionModeOn || trashViewOn || currentMusicMode === 'radio') return;
+    if (currentMusicMode === 'shared') loadSharedTracks(); else loadUploadedTracks();
+}
+let musicReloadTimer = null;
+supabaseClient
+    .channel('music-tracks-changes')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'music_tracks' }, () => {
+        clearTimeout(musicReloadTimer);
+        musicReloadTimer = setTimeout(reloadTracksIfIdle, 800); // agrupa subidas en lote
+    })
+    .subscribe();
+
 window.addEventListener('offline', () => {
     if (musicPanel && musicPanel.classList.contains('open')) {
         showToast('Sin conexión — modo offline', 'warn');

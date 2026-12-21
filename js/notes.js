@@ -568,8 +568,8 @@ function openNote(note) {
     notesUi.folderInput.value = note.folder || '';
     notesUi.status.textContent = '';
     noteSegments = parseNoteSegments(note.body || '');
-    // Notas viejas sin separador: se les agrega uno al inicio (el texto no cambia)
-    if (!noteSegments.some(s => s.type === 'separator')) {
+    // Notas viejas con texto antes del primer separador (o sin ninguno): se les agrega uno al inicio (el texto no cambia)
+    if (noteSegments[0].text.trim()) {
         noteSegments.unshift({ type: 'text', text: '' }, { type: 'separator', title: '' });
         markNoteDirty();
     }
