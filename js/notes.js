@@ -161,10 +161,12 @@ function buildNotesPanel() {
     notesUi.mediaFilter = makeSelect('Filtrar por multimedia', [
         ['all', '🗂️ Con o sin multimedia'], ['any', '📎 Con multimedia'],
         ['image', '🖼️ Con imágenes'], ['video', '🎬 Con videos']]);
+    notesUi.imgSizeSelect = makeSelect('Tamaño de las imágenes y videos de la nota', [
+        ['s', '🖼️ Medios pequeños'], ['m', '🖼️ Medios medianos'], ['l', '🖼️ Medios grandes']]);
     notesUi.sortSelect = makeSelect('Ordenar', [
         ['updated_desc', '🕒 Última modificación'], ['updated_asc', '🕒 Modificación (antiguas primero)'],
         ['created_desc', '📅 Fecha de creación'], ['created_asc', '📅 Creación (antiguas primero)']]);
-    filterRow.append(notesUi.folderFilter, notesUi.mediaFilter, notesUi.sortSelect, hiddenRow);
+    filterRow.append(notesUi.folderFilter, notesUi.mediaFilter, notesUi.sortSelect, notesUi.imgSizeSelect, hiddenRow);
 
     notesUi.list = makeNotesEl('div', 'notes-list');
     listView.append(toolbar, filterRow, notesUi.list);
@@ -202,13 +204,16 @@ function buildNotesPanel() {
     notesUi.fileInput.accept = 'image/*,video/*';
     notesUi.fileInput.multiple = true;
     notesUi.fileInput.style.display = 'none';
+    notesUi.copyNoteBtn = makeNotesEl('button', 'notes-chip-btn', '📋 Copiar nota');
+    notesUi.copyNoteBtn.type = 'button';
+    notesUi.copyNoteBtn.title = 'Copiar la nota completa, con sus separadores';
     notesUi.focusBtn = makeNotesEl('button', 'notes-chip-btn', '⤢ Enfoque');
     notesUi.focusBtn.type = 'button';
     notesUi.focusBtn.title = 'Modo enfoque: solo la nota a pantalla completa (Esc para salir)';
     notesUi.saveBtn = makeNotesEl('button', 'notes-primary-btn', '💾 Guardar');
     notesUi.saveBtn.type = 'button';
     notesUi.status = makeNotesEl('span', 'notes-status', '');
-    actionRow.append(notesUi.modeBtn, notesUi.sepBtn, notesUi.attachBtn, notesUi.fileInput, notesUi.focusBtn, notesUi.saveBtn, notesUi.status);
+    actionRow.append(notesUi.modeBtn, notesUi.sepBtn, notesUi.attachBtn, notesUi.fileInput, notesUi.copyNoteBtn, notesUi.focusBtn, notesUi.saveBtn, notesUi.status);
 
     notesUi.view = makeNotesEl('div', 'note-view');
     noteSections = createSectionController(notesUi.view);
@@ -241,6 +246,11 @@ function buildNotesPanel() {
     notesUi.folderFilter.addEventListener('change', () => { notesFolderFilter = notesUi.folderFilter.value; renderNotesList(); });
     notesUi.mediaFilter.addEventListener('change', () => { notesMediaFilter = notesUi.mediaFilter.value; renderNotesList(); });
     notesUi.sortSelect.addEventListener('change', () => { notesSort = notesUi.sortSelect.value; renderNotesList(); });
+    notesUi.imgSizeSelect.addEventListener('change', () => applyNoteMediaSize(notesUi.imgSizeSelect.value, true));
+    notesUi.copyNoteBtn.addEventListener('click', () => copyNoteTextToClipboard(serializeNoteSegments(noteSegments), 'Nota copiada (con separadores)'));
+    let storedSize = null;
+    try { storedSize = localStorage.getItem(NOTE_MEDIA_SIZE_KEY); } catch (err) { /* sin localStorage */ }
+    applyNoteMediaSize(storedSize || 'm', false);
     notesUi.modeBtn.addEventListener('click', () => setNoteMode(noteEditMode ? 'view' : 'edit'));
     notesUi.sepBtn.addEventListener('click', () => {
         openSeparatorPrompt(notesUi.sepBtn, insertSeparatorInNote);
@@ -443,6 +453,7 @@ function renderNotesList() {
         groups.get(name).forEach(note => details.appendChild(buildNoteCard(note)));
         notesUi.list.appendChild(details);
     });
+    if (notesSearchTerm) notesUi.list.querySelectorAll('.note-card').forEach(card => highlightSearchMatches(card, notesSearchTerm));
 
     // Sugerencias de carpetas para el editor
     notesUi.folderList.replaceChildren();
@@ -508,6 +519,42 @@ function buildNoteCard(note) {
 //    ven como barras (se pueden renombrar o quitar), nunca como asteriscos sueltos.
 //  - Ver: tramos de texto ya renderizados (enlaces, imágenes, videos).
 // Los filtros y "Contraer/Desplegar todo" funcionan en ambos modos.
+// Tamaño de imágenes y videos dentro de las notas (pequeño / mediano / grande), guardado en el navegador
+const NOTE_MEDIA_SIZE_KEY = 'notesMediaSize';
+function applyNoteMediaSize(size, save) {
+    if (!['s', 'm', 'l'].includes(size)) size = 'm';
+    if (notesPanel) notesPanel.dataset.mediaSize = size;
+    if (notesUi.imgSizeSelect) notesUi.imgSizeSelect.value = size;
+    if (save) { try { localStorage.setItem(NOTE_MEDIA_SIZE_KEY, size); } catch (err) { /* sin localStorage */ } }
+}
+
+// Copia al portapapeles; sin permiso del navegador se avisa en vez de fallar en silencio
+function copyNoteTextToClipboard(text, okMsg) {
+    const fail = () => alert('No se pudo copiar. Revisa los permisos del portapapeles del navegador.');
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => noteToast(okMsg, 'ok'), fail);
+        return;
+    }
+    // Respaldo para páginas sin contexto seguro (http)
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (ok) noteToast(okMsg, 'ok'); else fail();
+}
+
+// Copia lo que está dentro de un separador (sin la línea del separador), o la línea con su contenido
+function copyNoteSection(i, withSeparator) {
+    const seg = noteSegments[i];
+    const body = (noteSegments[i + 1] && noteSegments[i + 1].type === 'text') ? noteSegments[i + 1].text : '';
+    const text = withSeparator ? buildSeparatorLine(seg.title) + (body ? '\n' + body : '') : body;
+    copyNoteTextToClipboard(text, withSeparator ? 'Sección con separador copiada' : 'Contenido de la sección copiado');
+}
+
 function openNote(note) {
     currentNote = note;
     noteDirty = false;
@@ -521,6 +568,11 @@ function openNote(note) {
     notesUi.folderInput.value = note.folder || '';
     notesUi.status.textContent = '';
     noteSegments = parseNoteSegments(note.body || '');
+    // Notas viejas con texto antes del primer separador (o sin ninguno): se les agrega uno al inicio (el texto no cambia)
+    if (noteSegments[0].text.trim()) {
+        noteSegments.unshift({ type: 'text', text: '' }, { type: 'separator', title: '' });
+        markNoteDirty();
+    }
     noteSections.reset();
     // Sin texto (p. ej. recién creada, solo con su separador inicial): directo a editar
     setNoteMode(noteHasText(noteSegments) ? 'view' : 'edit');
@@ -643,6 +695,16 @@ function renderNoteBody() {
                 onModerate: noteEditMode ? () => removeNoteSeparator(i) : null,
                 moderateTitle: 'Quitar separador (el texto se conserva)'
             });
+            const copySec = makeNotesEl('button', 'sep-mod sep-copy', '📋');
+            copySec.type = 'button';
+            copySec.title = 'Copiar solo el contenido de esta sección';
+            copySec.addEventListener('click', () => copyNoteSection(i, false));
+            const copyWithSep = makeNotesEl('button', 'sep-mod sep-copy', '📋+');
+            copyWithSep.type = 'button';
+            copyWithSep.title = 'Copiar la sección con su separador';
+            copyWithSep.addEventListener('click', () => copyNoteSection(i, true));
+            el.insertBefore(copySec, el.querySelector('.sep-mod'));
+            el.insertBefore(copyWithSep, el.querySelector('.sep-mod'));
             if (noteEditMode) {
                 const ren = makeNotesEl('button', 'sep-mod sep-rename', '✏️');
                 ren.type = 'button';

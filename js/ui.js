@@ -359,7 +359,7 @@ const CHAT_WIDTH_KEY = 'chatWidthMode';
 const chatWidthSelect = document.getElementById('chatWidthSelect');
 
 function applyChatWidthMode(mode) {
-    if (!CHAT_WIDTH_MODES.includes(mode)) mode = 'comfortable';
+    if (!CHAT_WIDTH_MODES.includes(mode)) mode = 'fullscreen';
     if (!chatContainer) return;
     CHAT_WIDTH_MODES.forEach(m => chatContainer.classList.toggle(`chat-${m}`, m === mode));
     document.body.classList.toggle('chat-fullscreen-body', mode === 'fullscreen');
@@ -371,7 +371,7 @@ function applyChatWidthMode(mode) {
 
 let savedChatWidthMode = null;
 try { savedChatWidthMode = localStorage.getItem(CHAT_WIDTH_KEY); } catch (err) { /* sin localStorage */ }
-applyChatWidthMode(savedChatWidthMode || 'comfortable');
+applyChatWidthMode(savedChatWidthMode || 'fullscreen');
 
 // Barra superior auto-ocultable (útil en ventana angosta o con el reproductor en una esquina)
 const headerAutoHideBtn = document.getElementById('headerAutoHideBtn');

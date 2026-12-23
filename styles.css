@@ -3620,3 +3620,32 @@ body.chat-fullscreen-body {
     margin-top: 6px;
     color: var(--accent);
 }
+
+/* ── NOTAS: copiar, tamaño de medios y resaltado de búsqueda ── */
+.notes-panel {
+    --note-media-h: 240px;
+}
+.notes-panel[data-media-size="s"] { --note-media-h: 120px; }
+.notes-panel[data-media-size="l"] { --note-media-h: 420px; }
+
+.note-block img,
+.note-block video,
+.note-seg-media img,
+.note-seg-media video {
+    max-height: var(--note-media-h);
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+.section-separator .sep-copy {
+    font-size: 0.8em;
+}
+
+/* Texto encontrado por la búsqueda (amarillo) */
+mark.sec-hl {
+    background: #ffd400;
+    color: #000;
+    border-radius: 3px;
+    padding: 0 1px;
+}

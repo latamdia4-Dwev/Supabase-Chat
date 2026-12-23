@@ -61,16 +61,17 @@ async function postChunk(kind, token, file, uploadId, index, total) {
     let lastErr = null;
     for (let attempt = 0; attempt < UPLOAD_CHUNK_RETRIES; attempt++) {
         try {
-            const res = await fetch(`${MEDIA_API_URL}/upload/chunk`, {
+            // Metadatos en la URL, no en cabeceras nuevas: así no hay preflight CORS
+            // que algunas redes (proxy/VPN) bloquean y el navegador muestra "Failed to fetch".
+            const qs = new URLSearchParams({
+                kind, id: uploadId, i: String(index), n: String(total),
+                type: file.type || 'application/octet-stream'
+            });
+            const res = await fetch(`${MEDIA_API_URL}/upload/chunk?${qs}`, {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${token}`,
                     'Content-Type': 'application/octet-stream',
-                    'X-Upload-Kind': kind,
-                    'X-File-Id': uploadId,
-                    'X-Chunk-Index': String(index),
-                    'X-Total-Chunks': String(total),
-                    'X-File-Type': file.type || 'application/octet-stream',
                     'X-File-Name': encodeURIComponent(file.name || 'archivo')
                 },
                 body
@@ -106,7 +107,7 @@ async function uploadToR2Chunked(kind, file, onProgress) {
         payload = await postChunk(kind, token, file, uploadId, i, total);
         if (onProgress) onProgress((i + 1) / total);
     }
-    if (!payload || !payload.url && !payload.key) throw new Error('El servidor no devolvió el archivo ensamblado.');
+    if (!payload || !payload.url) throw new Error('El servidor no devolvió la URL del archivo ensamblado (revisa /upload/chunk en el Worker).');
     return payload;
 }
 
